@@ -4,6 +4,8 @@
 
 import { APP } from '../app.config';
 import { t } from '../i18n';
+import { today } from '../lib/dates';
+import { syntheticSeries } from '../lib/synthetic';
 import type { Platform } from './types';
 
 const prefix = `${APP.id}:`;
@@ -70,10 +72,14 @@ export const browser: Platform = {
     if (granted) new Notification(title, { body });
     return granted;
   },
-  async httpGetJson(url) {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return r.json();
+  quotes: {
+    async history(ticker, from) {
+      const s = syntheticSeries(ticker, from, today());
+      return s.d.length ? s : null;
+    },
+    async search() {
+      return [];
+    },
   },
   log(level, message) {
     console[level === 'debug' ? 'debug' : level](`[${APP.id}] ${message}`);

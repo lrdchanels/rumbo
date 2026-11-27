@@ -12,7 +12,8 @@ use tauri::{AppHandle, Manager, State};
 
 /// The only documents the frontend may read or write. Keep in sync with STORE_KEYS in
 /// src/platform/types.ts (test/store.test.ts checks it).
-pub const ALLOWED: &[&str] = &["config", "data"];
+/// The names are the files of Rumbo 0.2 (Spanish), kept so existing data loads in place.
+pub const ALLOWED: &[&str] = &["config", "movimientos", "precios_operaciones", "cache_precios"];
 
 /// Held while writing or deleting documents.
 #[derive(Default)]
@@ -137,9 +138,9 @@ mod tests {
     #[test]
     fn missing_document_reads_as_none_and_clear_removes_all() {
         let d = tmp("clear");
-        assert_eq!(read(&d, "data").unwrap(), None);
-        write_atomic(&path_for(&d, "data").unwrap(), "{}").unwrap();
+        assert_eq!(read(&d, "movimientos").unwrap(), None);
+        write_atomic(&path_for(&d, "movimientos").unwrap(), "{}").unwrap();
         clear(&d).unwrap();
-        assert_eq!(read(&d, "data").unwrap(), None);
+        assert_eq!(read(&d, "movimientos").unwrap(), None);
     }
 }

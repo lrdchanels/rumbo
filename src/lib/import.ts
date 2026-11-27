@@ -21,7 +21,12 @@ const COLUMNS = {
 export const INCOMING = ['SUSCRIPCION', 'SUSCR.POR TRASPASO I', 'ALTA IIC SWITCH', 'COMPRA'];
 export const OUTGOING = ['REEMBOLSO', 'REEMB.POR TRASPASO I', 'BAJA IIC SWITCH', 'VENTA'];
 /** Moves between funds of the same portfolio: money that neither comes in nor goes out. */
-export const TRANSFERS = ['SUSCR.POR TRASPASO I', 'REEMB.POR TRASPASO I', 'ALTA IIC SWITCH', 'BAJA IIC SWITCH'];
+export const TRANSFERS = [
+  'SUSCR.POR TRASPASO I',
+  'REEMB.POR TRASPASO I',
+  'ALTA IIC SWITCH',
+  'BAJA IIC SWITCH',
+];
 // BLOQUEO IICS is left out: it is the pledge for the credit line, it changes neither ownership
 // nor money.
 

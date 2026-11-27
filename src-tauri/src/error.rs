@@ -16,6 +16,12 @@ pub enum AppError {
     },
     #[error("{0}")]
     Http(String),
+    /// The request could not be sent (no connection, DNS, timeout).
+    #[error("No connection: {0}")]
+    Offline(String),
+    /// The quote server refuses requests for now (too many requests).
+    #[error("Too many requests, try again later")]
+    RateLimited,
     #[error("{0}")]
     Tauri(String),
 }
@@ -34,6 +40,8 @@ impl AppError {
             AppError::NotAllowed(_) => "not_allowed",
             AppError::Io { .. } => "io",
             AppError::Http(_) => "http",
+            AppError::Offline(_) => "offline",
+            AppError::RateLimited => "rate_limited",
             AppError::Tauri(_) => "tauri",
         }
     }

@@ -1,6 +1,7 @@
 // A persisted JSON document with defaults and versioned migrations.
 //
-// Stored as { version, value }. On load:
+// Stored as { version, value }. A file that is not such an envelope (written before documents had
+// one, like Rumbo 0.2's files) is read as version 1. On load:
 //   1. missing file          → defaults()
 //   2. older version         → each migration from the stored version up to the current one
 //   3. always                → merged over defaults(), so fields added later get their default
@@ -52,6 +53,8 @@ export function mergeDefaults<T>(defaults: T, saved: unknown): T {
 
 export class Doc<T> {
   value: T;
+  /** While true, save() does nothing (the sample portfolio lives only in memory). */
+  muted = false;
 
   constructor(readonly opts: DocOptions<T>) {
     this.value = opts.defaults();
@@ -64,8 +67,9 @@ export class Doc<T> {
   /** Turns stored JSON (an envelope, or null) into a current value. Throws NewerVersionError or InvalidDocumentError. */
   hydrate(stored: unknown): T {
     if (stored === null || stored === undefined) return this.opts.defaults();
+    // Both fields: Rumbo 0.2's config.json has a `version` of its own but no `value`.
     const env =
-      isObject(stored) && 'version' in stored
+      isObject(stored) && 'version' in stored && 'value' in stored
         ? (stored as unknown as Envelope)
         : { version: 1, value: stored };
     if (!Number.isInteger(env.version) || env.version < 1)
@@ -91,6 +95,7 @@ export class Doc<T> {
   }
 
   async save(): Promise<void> {
+    if (this.muted) return;
     await platform.write(this.key, this.envelope());
   }
 

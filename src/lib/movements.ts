@@ -36,7 +36,8 @@ export class MissingColumnsError extends Error {
 const COLUMNS = ['day', 'isin', 'name', 'units', 'amount'] as const;
 
 /** Sorts by day keeping the order within a day (Array.sort is stable). */
-export const byDay = <T extends { day: Day }>(mov: readonly T[]): T[] => [...mov].sort((a, b) => a.day - b.day);
+export const byDay = <T extends { day: Day }>(mov: readonly T[]): T[] =>
+  [...mov].sort((a, b) => a.day - b.day);
 
 /** Validates and normalises movements from any source. Days may be day numbers, ISO or DD/MM/YYYY. */
 export function normalise(rows: readonly RawMovement[]): Movement[] {

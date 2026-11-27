@@ -80,9 +80,11 @@ export function pairTransfers(mov: readonly Movement[]): { groups: TransferGroup
     for (const s of outgoing) pending.delete(s);
     for (const e of incoming) free.delete(e);
   };
-  const inWindow = (s: Movement, e: Movement) => e.day >= s.day && e.day - s.day <= PAIR_DAYS && e.isin !== s.isin;
+  const inWindow = (s: Movement, e: Movement) =>
+    e.day >= s.day && e.day - s.day <= PAIR_DAYS && e.isin !== s.isin;
   const candidates = (s: Movement) => [...free].filter((e) => inWindow(s, e));
-  const fits = (block: readonly Movement[], target: number) => Math.abs(sum(block) - target) <= tolerance(target);
+  const fits = (block: readonly Movement[], target: number) =>
+    Math.abs(sum(block) - target) <= tolerance(target);
 
   // 1 and 2: whole blocks, the closest in date first.
   for (const grouper of [byDayAndFund, byDayOnly]) {
@@ -176,7 +178,9 @@ function share(g: GroupState): Map<Movement, { day: Day | null; n: number; cost:
   const incoming = left.reduce((s, e) => s + e.amount, 0);
   for (const e of left) {
     for (const t of lots) {
-      out.get(e)!.push({ day: t.day, n: (e.units * t.value) / value, cost: (costOf(t) * e.amount) / incoming });
+      out
+        .get(e)!
+        .push({ day: t.day, n: (e.units * t.value) / value, cost: (costOf(t) * e.amount) / incoming });
     }
   }
   return out;
@@ -242,7 +246,10 @@ export interface TaxReport {
 
 /** Tax report of every year. `isEtf(isin)` says whether it is listed (2-month anti-abuse window;
  *  funds, 1 year). */
-export function taxReport(mov: readonly Movement[], isEtf: (isin: string) => boolean = () => false): TaxReport {
+export function taxReport(
+  mov: readonly Movement[],
+  isEtf: (isin: string) => boolean = () => false,
+): TaxReport {
   const nm = names(mov);
   const name = (isin: string) => nm.get(isin) ?? isin;
   const { groups, unpaired } = pairTransfers(mov);
@@ -331,7 +338,8 @@ export function taxReport(mov: readonly Movement[], isEtf: (isin: string) => boo
       // Incoming transfer: inherits the cost and purchase date of the lots that left.
       g.split ??= share(g);
       for (const l of g.split.get(o) ?? []) {
-        if (l.n > TOL) enqueue(queue(o.isin), { day: l.day ?? o.day, units: l.n, price: l.cost / l.n, inherited: true });
+        if (l.n > TOL)
+          enqueue(queue(o.isin), { day: l.day ?? o.day, units: l.n, price: l.cost / l.n, inherited: true });
       }
       continue;
     }

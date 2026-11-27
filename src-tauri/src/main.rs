@@ -3,8 +3,8 @@
 
 mod error;
 mod files;
-mod http;
 mod storage;
+mod yahoo;
 
 use tauri::Manager;
 use tauri_plugin_log::{Target, TargetKind};
@@ -37,7 +37,7 @@ fn main() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(http::Http::default())
+        .manage(yahoo::Yahoo::default())
         .manage(storage::WriteLock::default())
         // Every command the frontend can call. Add yours here and expose it in src/platform/.
         .invoke_handler(tauri::generate_handler![
@@ -49,7 +49,8 @@ fn main() {
             files::pick_files,
             files::open_text,
             files::save_as,
-            http::http_get_json,
+            yahoo::yahoo_history,
+            yahoo::yahoo_search,
         ])
         .setup(|app| {
             log::info!(

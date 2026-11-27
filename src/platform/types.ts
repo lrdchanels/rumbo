@@ -2,9 +2,11 @@
 // browser.ts (plain browser for `npm run dev`, unit and E2E tests). When you add a capability,
 // add it here first, then to both implementations; the type checker keeps them in step.
 
+import type { QuoteSource } from '../lib/prices';
+
 /** Names of the JSON documents the app may store. Must match ALLOWED in src-tauri/src/storage.rs
  *  (a unit test checks it). Add a key in both places to persist a new document. */
-export const STORE_KEYS = ['config', 'data'] as const;
+export const STORE_KEYS = ['config', 'movimientos', 'precios_operaciones', 'cache_precios'] as const;
 export type StoreKey = (typeof STORE_KEYS)[number];
 
 export interface FileFilter {
@@ -78,8 +80,10 @@ export interface Platform {
   confirm(message: string, opts?: ConfirmOptions): Promise<boolean>;
   openUrl(url: string): Promise<void>;
   notify(title: string, body: string): Promise<boolean>;
-  /** GET a JSON URL from Rust (no CORS). The host must be in ALLOWED_HOSTS in src-tauri/src/http.rs. */
-  httpGetJson<T = unknown>(url: string): Promise<T>;
+  /** Yahoo Finance quotes, fetched from Rust (src-tauri/src/yahoo.rs). Network errors throw an
+   *  AppError with kind 'offline' or 'rate_limited'; an unknown ticker resolves to null. In the
+   *  browser, made-up series (lib/synthetic.ts). */
+  readonly quotes: QuoteSource;
   log(level: LogLevel, message: string): void;
 
   /* app */

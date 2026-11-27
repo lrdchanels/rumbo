@@ -202,7 +202,11 @@ export function drawdown(idx: ArrayLike<number>): Float64Array {
 
 /** Euros the market made each month, without what was contributed or withdrawn. Adding every
  *  month gives final value minus net contributed. */
-export function monthlyMarketGain(value: ArrayLike<number>, flows: ArrayLike<number>, cal: Calendar): Monthly {
+export function monthlyMarketGain(
+  value: ArrayLike<number>,
+  flows: ArrayLike<number>,
+  cal: Calendar,
+): Monthly {
   const change = new Float64Array(value.length);
   for (let i = 0; i < value.length; i++) change[i] = value[i]! - (i ? value[i - 1]! : 0) - flows[i]!;
   return byMonth(change, cal);

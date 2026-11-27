@@ -119,7 +119,8 @@ export function validatePlan(config: readonly PlanClassConfig[] | undefined): Pl
     seen.add(c.name);
     if (!(c.isins ?? []).length) return { code: 'noIsin', name: c.name };
     if (c.kind !== 'tactical' && !(Number(c.target) >= 0)) return { code: 'badTarget', name: c.name };
-    if (c.currency && !(c.currency.hedged && c.currency.unhedged)) return { code: 'currencyIsins', name: c.name };
+    if (c.currency && !(c.currency.hedged && c.currency.unhedged))
+      return { code: 'currencyIsins', name: c.name };
   }
   const isins = classes.flatMap((c) => c.isins);
   const repeated = isins.find((i, k) => isins.indexOf(i) !== k);
@@ -216,7 +217,8 @@ export const fixedContribution = (classes: readonly PlanClass[]) =>
     .map((c) => ({ group: c.group, name: c.name, isins: c.isins, etf: c.etf, amount: c.target }));
 
 export const optimalEtfOrder = (o: Orders = ORDERS): number => Math.ceil(o.etfMinFee / o.etfFee - 1e-9);
-export const etfFee = (amount: number, o: Orders = ORDERS): number => Math.max(o.etfMinFee, amount * o.etfFee);
+export const etfFee = (amount: number, o: Orders = ORDERS): number =>
+  Math.max(o.etfMinFee, amount * o.etfFee);
 
 /**
  * Splits the contribution among the classes below their target, in proportion to what they lack
@@ -239,7 +241,8 @@ export function splitContribution(
     const openSum = openTargets.reduce((s, x) => s + x, 0);
     let split: number[];
     if (gapSum >= contribution && gapSum > 0) split = gap.map((h) => (h / gapSum) * contribution);
-    else if (openSum > 0) split = gap.map((h, i) => h + ((contribution - gapSum) * openTargets[i]!) / openSum);
+    else if (openSum > 0)
+      split = gap.map((h, i) => h + ((contribution - gapSum) * openTargets[i]!) / openSum);
     else split = gap.map(() => 0);
 
     let smallest = -1;

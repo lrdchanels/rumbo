@@ -58,8 +58,13 @@ export const native: Platform = {
     if (granted) n.sendNotification({ title, body });
     return granted;
   },
-  httpGetJson(url) {
-    return invoke('http_get_json', { url });
+  quotes: {
+    history(ticker, from) {
+      return invoke('yahoo_history', { ticker, from: Math.floor(from) });
+    },
+    search(q) {
+      return invoke('yahoo_search', { q });
+    },
   },
   log(level, message) {
     import('@tauri-apps/plugin-log').then((l) => {

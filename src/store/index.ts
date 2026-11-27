@@ -1,13 +1,20 @@
-// The app's persisted state: `config` (preferences) and `data` (your domain data), plus backup
-// and restore. Views read `store.data.value` / `store.config.value` and call `.update()` to save.
+// The app's persisted state: `config` (preferences, funds, plan), the `movements` imported from the
+// statements, the `tradePrices` taken from them and the `priceCache` of downloaded quotes; plus
+// backup and restore, and the sample portfolio (in memory only).
 //
+// Storage keys keep Rumbo 0.2's file names (movimientos.json…) so existing data loads in place;
+// version 1 of every document is 0.2's format and store/legacy.ts migrates it.
 // To add a document: add its key to STORE_KEYS (src/platform/types.ts) and ALLOWED
 // (src-tauri/src/storage.rs), create a Doc below and add it to DOCS.
 
 import { APP } from '../app.config';
 import { LOCALES, type LocalePreference } from '../i18n';
-import type { Day } from '../lib/dates';
+import type { TradePrice } from '../lib/import';
+import type { Movement } from '../lib/movements';
+import { ORDERS, type Orders, type PlanClassConfig } from '../lib/plan';
+import { emptyCache, type PriceCache } from '../lib/prices';
 import { Doc, InvalidDocumentError } from './doc';
+import { cacheFromV1, configFromV1, isV1Backup, movementsFromV1, tradePricesFromV1 } from './legacy';
 
 export { InvalidDocumentError, NewerVersionError } from './doc';
 
@@ -17,6 +24,15 @@ export type Theme = 'system' | 'light' | 'dark';
 export const THEMES: readonly Theme[] = ['system', 'light', 'dark'];
 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
+const isStr = (v: unknown): v is string => typeof v === 'string';
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** A fund as configured in Settings → Funds: the Yahoo ticker and the name to show. */
+export interface FundConfig {
+  isin: string;
+  ticker: string;
+  name: string;
+}
 
 export interface Config {
   preferences: {
@@ -29,78 +45,193 @@ export interface Config {
     /** Global shortcut that brings the window to the front. */
     globalShortcut: boolean;
   };
+  funds: FundConfig[];
+  plan: PlanClassConfig[];
+  orders: Orders;
+  /** What to compare the portfolio with (a Yahoo ticker). Empty ticker: no benchmark. */
+  benchmark: { ticker: string; name: string };
 }
+
+/** Funds common at MyInvestor with their Yahoo ticker: a starting point edited in Settings. */
+export const KNOWN_FUNDS: readonly FundConfig[] = [
+  { isin: 'IE00B03HD191', ticker: '0P00000WLG.F', name: 'Vanguard Global Stock Index Fund EUR Acc' },
+  { isin: 'IE00B03HD316', ticker: '0P000015J7.F', name: 'Vanguard Global Stock Index Fund EUR Hedged Acc' },
+  {
+    isin: 'IE0031786696',
+    ticker: '0P00012I6A.F',
+    name: 'Vanguard Emerging Markets Stock Index Fund EUR Acc',
+  },
+  { isin: 'IE00B42W4L06', ticker: '0P0000XR9M.F', name: 'Vanguard Global Small-Cap Index Fund EUR Acc' },
+  { isin: 'IE00BYX5NX33', ticker: '', name: 'Fidelity MSCI World Index Fund P-Acc-EUR' },
+  { isin: 'IE00B4ND3602', ticker: 'PPFB.DE', name: 'iShares Physical Gold ETC' },
+];
+
+export const DEFAULT_BENCHMARK = { ticker: '0P00000WLG.F', name: 'Vanguard Global Stock Index' };
+
+const validRule = (r: PlanClassConfig['currency']) =>
+  r === null ||
+  (typeof r === 'object' &&
+    isStr(r.hedged) &&
+    isStr(r.unhedged) &&
+    isStr(r.pair) &&
+    isNum(r.cutoff) &&
+    isNum(r.toHedged) &&
+    isNum(r.toUnhedged));
+
+export const configDefaults = (): Config => ({
+  preferences: { theme: 'system', locale: 'system', private: false, updates: true, globalShortcut: false },
+  funds: KNOWN_FUNDS.map((f) => ({ ...f })),
+  plan: [],
+  orders: { ...ORDERS },
+  benchmark: { ...DEFAULT_BENCHMARK },
+});
 
 export const config = new Doc<Config>({
   key: 'config',
-  version: 1,
-  defaults: () => ({
-    preferences: { theme: 'system', locale: 'system', private: false, updates: true, globalShortcut: false },
-  }),
+  version: 2,
+  defaults: configDefaults,
+  migrations: { 1: configFromV1 },
   // Restored backups and hand-edited files must hold values the settings UI could produce.
-  validate: ({ preferences: p }) =>
+  validate: ({ preferences: p, funds, plan, orders, benchmark }) =>
     THEMES.includes(p.theme) &&
     (p.locale === 'system' || LOCALES.includes(p.locale)) &&
     isBool(p.private) &&
     isBool(p.updates) &&
-    isBool(p.globalShortcut),
+    isBool(p.globalShortcut) &&
+    Array.isArray(funds) &&
+    funds.every((f) => isStr(f?.isin) && isStr(f.ticker) && isStr(f.name)) &&
+    Array.isArray(plan) &&
+    plan.every(
+      (c) =>
+        isStr(c?.group) &&
+        isStr(c.name) &&
+        ['plan', 'fixed', 'tactical'].includes(c.kind) &&
+        isNum(c.target) &&
+        ['fund', 'etf'].includes(c.asset) &&
+        Array.isArray(c.isins) &&
+        c.isins.every(isStr) &&
+        validRule(c.currency),
+    ) &&
+    Object.values(orders).every(isNum) &&
+    isStr(benchmark?.ticker) &&
+    isStr(benchmark.name),
 });
 
-/* ---------- data (replace with your app's model) ---------- */
+/* ---------- movements and trade prices ---------- */
 
-export interface Item {
-  id: string;
-  name: string;
-  amount: number;
-  created: Day;
-}
+const validMovement = (m: Movement) =>
+  typeof m === 'object' &&
+  m !== null &&
+  Number.isInteger(m.day) &&
+  isStr(m.isin) &&
+  isStr(m.name) &&
+  isNum(m.units) &&
+  isNum(m.amount) &&
+  isBool(m.transfer);
 
-export interface Data {
-  items: Item[];
-}
+export const movements = new Doc<{ movements: Movement[] }>({
+  key: 'movimientos',
+  version: 2,
+  defaults: () => ({ movements: [] }),
+  migrations: { 1: movementsFromV1 },
+  validate: (d) => Array.isArray(d.movements) && d.movements.every(validMovement),
+});
 
-export const data = new Doc<Data>({
-  key: 'data',
-  version: 1,
-  defaults: () => ({ items: [] }),
+export const tradePrices = new Doc<{ prices: TradePrice[] }>({
+  key: 'precios_operaciones',
+  version: 2,
+  defaults: () => ({ prices: [] }),
+  migrations: { 1: tradePricesFromV1 },
   validate: (d) =>
-    Array.isArray(d.items) &&
-    d.items.every(
-      (i) =>
-        typeof i === 'object' &&
-        i !== null &&
-        typeof i.id === 'string' &&
-        typeof i.name === 'string' &&
-        Number.isFinite(i.amount) &&
-        Number.isInteger(i.created),
-    ),
-  // migrations: { 1: (old) => ({ ...old, items: old.items.map(...) }) },  // when version becomes 2
+    Array.isArray(d.prices) &&
+    d.prices.every((p) => Number.isInteger(p?.day) && isStr(p.isin) && isNum(p.nav)),
+});
+
+/* ---------- price cache ---------- */
+
+export const priceCache = new Doc<PriceCache>({
+  key: 'cache_precios',
+  version: 2,
+  defaults: emptyCache,
+  migrations: { 1: cacheFromV1 },
+  validate: (c) =>
+    typeof c.series === 'object' &&
+    c.series !== null &&
+    Object.values(c.series).every(
+      (s) => Array.isArray(s?.d) && Array.isArray(s.v) && s.d.length === s.v.length,
+    ) &&
+    typeof c.meta === 'object' &&
+    c.meta !== null,
 });
 
 /* ---------- all documents ---------- */
 
-const DOCS = [config, data] as const;
+const DOCS = [config, movements, tradePrices, priceCache] as const;
+/** The cache is rebuilt from the network: backups leave it out. */
+const BACKED_UP = [config, movements, tradePrices] as const;
+
+let savedCache: string | null = null;
+let demo = false;
 
 export const store = {
   config,
-  data,
+  movements,
+  tradePrices,
+  priceCache,
+
+  /** True while the sample portfolio is shown: nothing is saved. */
+  get demo(): boolean {
+    return demo;
+  },
 
   async load(): Promise<void> {
     await Promise.all(DOCS.map((d) => d.load()));
+    savedCache = JSON.stringify(priceCache.value);
   },
 
   reset(): void {
-    for (const d of DOCS) d.reset();
+    for (const d of DOCS) {
+      d.reset();
+      d.muted = false;
+    }
+    demo = false;
+    savedCache = null;
   },
 
-  /** Backup file contents: every document with its version. */
+  /** Saves the price cache only when it changed (it is hundreds of kB). */
+  async saveCache(): Promise<void> {
+    if (priceCache.muted) return;
+    const text = JSON.stringify(priceCache.value);
+    if (text === savedCache) return;
+    await priceCache.save();
+    savedCache = text;
+  },
+
+  /** Shows a portfolio that lives only in memory; your files are not touched. */
+  enterDemo(value: { config: Config; movements: Movement[] }): void {
+    for (const d of DOCS) d.muted = true;
+    demo = true;
+    config.value = value.config;
+    movements.value = { movements: value.movements };
+    tradePrices.value = { prices: [] };
+    priceCache.value = emptyCache();
+  },
+
+  /** Back to your own data, as saved. */
+  async leaveDemo(): Promise<void> {
+    for (const d of DOCS) d.muted = false;
+    demo = false;
+    await store.load();
+  },
+
+  /** Backup file contents: every document except the cache, with its version. */
   backup(): string {
     return JSON.stringify(
       {
         app: APP.id,
-        format: 1,
+        format: 2,
         exported: new Date().toISOString(),
-        docs: Object.fromEntries(DOCS.map((d) => [d.key, d.envelope()])),
+        docs: Object.fromEntries(BACKED_UP.map((d) => [d.key, d.envelope()])),
       },
       null,
       1,
@@ -108,8 +239,8 @@ export const store = {
   },
 
   /**
-   * Validates and applies a backup, then saves every document. Throws InvalidBackupError or
-   * NewerVersionError without touching the current state.
+   * Validates and applies a backup (this version's, or one made by Rumbo 0.2), then saves every
+   * document. Throws InvalidBackupError or NewerVersionError without touching the current state.
    */
   async restore(text: string): Promise<void> {
     let parsed: { app?: unknown; docs?: Record<string, unknown> };
@@ -118,19 +249,32 @@ export const store = {
     } catch {
       throw new InvalidBackupError();
     }
-    if (parsed?.app !== APP.id || typeof parsed.docs !== 'object' || parsed.docs === null)
-      throw new InvalidBackupError();
-    const docs = parsed.docs;
+    let docs: Record<string, unknown>;
+    if (isV1Backup(parsed)) {
+      // Rumbo 0.2: the documents are the raw (version 1) values.
+      const p = parsed as unknown as Record<string, unknown>;
+      docs = {
+        config: p.config ?? null,
+        movimientos: p.movimientos,
+        precios_operaciones: p.preciosOperaciones ?? [],
+      };
+    } else {
+      if (parsed?.app !== APP.id || typeof parsed.docs !== 'object' || parsed.docs === null)
+        throw new InvalidBackupError();
+      docs = parsed.docs;
+    }
     let values: unknown[];
     try {
-      values = DOCS.map((d) => d.hydrate(docs[d.key] ?? null));
+      values = BACKED_UP.map((d) => d.hydrate(docs[d.key] ?? null));
     } catch (e) {
       throw e instanceof InvalidDocumentError ? new InvalidBackupError() : e;
     }
-    DOCS.forEach((d, i) => {
+    for (const d of DOCS) d.muted = false;
+    demo = false;
+    BACKED_UP.forEach((d, i) => {
       (d as Doc<unknown>).value = values[i];
     });
-    await Promise.all(DOCS.map((d) => d.save()));
+    await Promise.all(BACKED_UP.map((d) => d.save()));
   },
 };
 
