@@ -67,3 +67,16 @@ function valid(y: number, m: number, d: number, t: string): Day {
 
 /** Day number → milliseconds (for Date, charts). */
 export const ms = (d: Day): number => d * MS_DAY;
+
+/** Year of a month key. */
+export const yearOfMonth = (k: number): number => Math.floor(k / 12);
+/** Month (1–12) of a month key. */
+export const monthOfMonth = (k: number): number => (k % 12) + 1;
+/** First day of a month key. */
+export const dayOfMonth = (k: number): Day => Math.round(Date.UTC(yearOfMonth(k), k % 12, 1) / MS_DAY);
+
+/** Day number → '31/01/2025'. */
+export function ddmmyyyy(d: Day): string {
+  const { year, month, day: dd } = parts(d);
+  return `${String(dd).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`;
+}
