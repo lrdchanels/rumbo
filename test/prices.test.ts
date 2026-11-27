@@ -3,14 +3,28 @@ import { describe, expect, it } from 'vitest';
 import { type Day, day, iso, monthKey } from '../src/lib/dates';
 import { htmlRows, importStatements } from '../src/lib/import';
 import { normalise } from '../src/lib/movements';
-import { benchmarkSeries, type DaySeries, emptyCache, history, join, onCalendar, type QuoteSource } from '../src/lib/prices';
+import {
+  benchmarkSeries,
+  type DaySeries,
+  emptyCache,
+  history,
+  join,
+  onCalendar,
+  type QuoteSource,
+} from '../src/lib/prices';
 import { index, monthlyReturns, monthlyTable, rebase, yearlyReturns } from '../src/lib/series';
 
 const today = day('2025-01-10');
-const series = (from: string, values: number[]): DaySeries => ({ d: values.map((_, i) => day(from) + i), v: values });
+const series = (from: string, values: number[]): DaySeries => ({
+  d: values.map((_, i) => day(from) + i),
+  v: values,
+});
 
 /** Fake Yahoo: ticker → series (and currency); counts the calls. */
-function fakeYahoo(data: Record<string, DaySeries & { currency?: string }>, search: Record<string, string[]> = {}) {
+function fakeYahoo(
+  data: Record<string, DaySeries & { currency?: string }>,
+  search: Record<string, string[]> = {},
+) {
   const calls: string[] = [];
   const src: QuoteSource & { calls: string[] } = {
     calls,
@@ -88,7 +102,10 @@ describe('Prices', () => {
   });
 
   it('a dead line with an open position is discarded', async () => {
-    const yahoo = fakeYahoo({ OLD: series('2024-10-01', [10, 10]), A: series('2025-01-01', Array(10).fill(15)) });
+    const yahoo = fakeYahoo({
+      OLD: series('2024-10-01', [10, 10]),
+      A: series('2025-01-01', Array(10).fill(15)),
+    });
     const r = await history(
       mov.filter((o) => o.isin === 'A'),
       { funds: { A: { ticker: 'OLD' } }, cache: emptyCache(), yahoo, today },
@@ -108,7 +125,13 @@ describe('Prices', () => {
     // Everything stored (even from another day): complete and offline.
     await history(m, { funds: { A: { ticker: 'TA.F' } }, cache, yahoo, today });
     yahoo.calls.length = 0;
-    r = await history(m, { funds: { A: { ticker: 'TA.F' } }, cache, yahoo, today: today + 3, cacheOnly: true });
+    r = await history(m, {
+      funds: { A: { ticker: 'TA.F' } },
+      cache,
+      yahoo,
+      today: today + 3,
+      cacheOnly: true,
+    });
     expect(r.complete).toBe(true);
     expect(yahoo.calls).toEqual([]);
     expect(lastOf(r.prices.cols.get('A'))).toBe(10);
@@ -131,7 +154,11 @@ describe('Prices', () => {
 
   it('benchmark on the calendar', async () => {
     const yahoo = fakeYahoo({ IDX: series('2024-12-30', [1, 2, 3, 4, 5]) });
-    const s = await benchmarkSeries('IDX', { d0: day('2025-01-01'), n: 5 }, { cache: emptyCache(), yahoo, today });
+    const s = await benchmarkSeries(
+      'IDX',
+      { d0: day('2025-01-01'), n: 5 },
+      { cache: emptyCache(), yahoo, today },
+    );
     expect([...s!]).toEqual([3, 4, 5, 5, 5]);
   });
 
@@ -187,7 +214,14 @@ describe('Inversis HTML statement', () => {
   it('expands the merged header cells like pandas', () => {
     const rows = htmlRows(STATEMENT);
     expect(rows[0]!.slice(0, 3)).toEqual(['Fechas', 'Fechas', 'Operación']);
-    expect(rows[1]!.slice(0, 6)).toEqual(['Operación', 'Liquidación', 'Operación', 'Mercado', 'Operación', 'ISIN']);
+    expect(rows[1]!.slice(0, 6)).toEqual([
+      'Operación',
+      'Liquidación',
+      'Operación',
+      'Mercado',
+      'Operación',
+      'ISIN',
+    ]);
     expect(rows[2]![7]).toBe('10.50000000');
   });
 

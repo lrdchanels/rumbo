@@ -3,6 +3,11 @@
 Guidance for AI coding agents (Claude Code, Codex, Cursor…) and humans working in this repository.
 `AGENTS.md` points here.
 
+**Rumbo** tracks a fund portfolio from MyInvestor (Inversis) statements: value, returns,
+contribution plan, rebalancing and a Spanish tax report. Built from tauri-template; the
+calculation layer is a 1:1 port of the original Python app (`cartera.py`), checked against its
+output on real data.
+
 A desktop app for Windows, macOS and Linux: **Tauri 2** (Rust backend) + **TypeScript** (strict,
 no framework) bundled by **Vite**. The UI is plain DOM rendered with a safe `html` tagged template;
 state lives in JSON documents in the app data folder; everything the UI needs from the system goes
@@ -23,7 +28,6 @@ npm test                 # unit tests; one: npx vitest run -t "backup"
 npm run e2e              # E2E in Chromium on :14290; debug: npx playwright test --ui
 npm run test:rs          # Rust tests; one: cargo test --manifest-path src-tauri/Cargo.toml <name>
 npm run release -- 0.2.0 # bump versions, run check, commit + tag; then `git push --follow-tags`
-npm run init-app         # once, after creating a repo from the template
 ```
 
 First `npm run e2e` on a machine: `npx playwright install chromium`.
@@ -33,8 +37,10 @@ First `npm run e2e` on a machine: `npx playwright install chromium`.
 ```
 src/
   main.ts            entry: font, CSS, start()
-  app.ts             shell: sidebar, hash router, update band, preferences, native menu, built-in commands
-  app.config.ts      app identity (id, name, repo) — rewritten by init-app
+  app.ts             shell: sidebar, hash router, header figures, warnings, bands (update, sample
+                     portfolio), import, price loading, preferences, native menu, commands
+  model.ts           computeModel(): everything the views paint; loadPrices(); demoPortfolio()
+  app.config.ts      app identity (id, name, repo)
   commands.ts        command registry: id → run(), optional keyboard shortcut
   platform/          THE ONLY DOOR TO THE SYSTEM
     types.ts         Platform interface + STORE_KEYS
@@ -43,7 +49,8 @@ src/
     index.ts         export const platform = isTauri ? native : browser
   store/
     doc.ts           Doc<T>: persisted JSON with defaults, versioned migrations, merge of new fields
-    index.ts         config + data documents, backup() / restore()
+    index.ts         config, movements, tradePrices, priceCache; backup() / restore(); demo mode
+    legacy.ts        Rumbo 0.2 files (no envelope, Spanish fields) → version 2 of each document
   i18n/              t(key, vars); es.ts is the source of keys, en.ts must match (type-checked)
   ui/
     html.ts          html`` (escapes), raw(), el(), $()
@@ -53,18 +60,21 @@ src/
     charts.ts        ECharts (tree-shaken, SVG, theme colours from CSS vars)
     toast.ts         status messages
     crash.ts         global error screen
-  lib/               pure helpers, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC)
-  views/             one file per screen; registered in views/index.ts
-  styles/            tokens.css (palette, light/dark), base.css (shell), components.css
+  lib/               pure, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC) and
+                     the calculations: movements, fifo, series, irr, plan, tax, import, prices,
+                     synthetic (made-up quotes for the sample portfolio and the browser)
+  views/             summary, plan, evolution, funds, movements, tax, settings
+  styles/            tokens.css (palette, light/dark), base.css (shell), components.css, rumbo.css
 src-tauri/src/
   main.rs            builder: plugins + generate_handler! (every command listed here)
   storage.rs         JSON documents in app_data_dir, whitelist ALLOWED, atomic + serialised writes
   files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as; MAX_FILE_BYTES
-  http.rs            http_get_json with ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
+  yahoo.rs           yahoo_history / yahoo_search: browser UA, cookie + crumb retry on 401/403/429,
+                     ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
   error.rs           AppError → { kind, message } for the frontend
 test/                vitest + happy-dom (lib, ui, i18n, store, storage-key sync)
 e2e/                 Playwright against the browser build
-scripts/             init-app.mjs, release.mjs, check-i18n.mjs
+scripts/             release.mjs, check-i18n.mjs
 ```
 
 **Data flow.** `start()` loads every `Doc` → applies preferences → paints the shell → paints the
@@ -107,6 +117,36 @@ a unit test checks they match).
    never add a host to `ALLOWED_HOSTS` or a key to `ALLOWED` "just in case".
 9. Keep `npm run check` green. Don't disable lint rules or add `// @ts-ignore` to get there.
 10. Colours only from CSS variables in `styles/tokens.css`; charts read them via `colors()`.
+
+## Domain (read before touching calculations)
+
+- Dates are integer day numbers. A daily calendar is `{d0, n}`; every daily series is a
+  `Float64Array` aligned to it; prices are `{d0, n, cols: Map<isin, Float64Array>}` in EUR.
+- Movements: `{day, isin, name, units, amount, transfer}`, buys +, sells −. `normalise` is the
+  schema gate. FIFO matches same-day buys before sells (`fifoOrder`).
+- What the user contributes uses `contributionSeries` (no transfers); TWR and IRR use all flows.
+  The benchmark replays only real contributions.
+- Invariant (tested): unrealised + realised == value − net contributed. When changing
+  calculations keep `test/calc.test.ts`, `tax.test.ts` and `prices.test.ts` passing: their
+  expected numbers come from the Python version.
+- Tax (`lib/tax.ts`): Spanish IRPF, FIFO per ISIN; transfers carry cost and date (Inversis records
+  one incoming leg per source lot, paired in `pairTransfers`); anti-abuse rule 2 months (listed)
+  or 1 year (funds). Orientative only.
+- Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
+  names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
+- Prices (`lib/prices.ts`): configured ticker → ISIN as ticker → Yahoo search → your trade prices
+  → average cost; FX to EUR with `<CUR>EUR=X`; an open fund with no data for 30 days is a dead
+  line. The cache is saved only when it changes (`store.saveCache`).
+- `lib/` returns codes, not copy (`PlanError`, `TaxWarning`, `StatementError`): views translate.
+- Storage keys keep 0.2's file names (`movimientos`, `precios_operaciones`, `cache_precios`) so
+  existing data loads in place; never rename them without a migration path. Bundle identifier
+  `app.rumbo.cartera` and the updater key must never change (installed apps would lose their
+  data or stop updating).
+- Never hardcode personal portfolio data (ISINs, targets): everything personal lives in the
+  user's config. Rumbo must not use MyInvestor branding beyond "compatible con los extractos de
+  MyInvestor".
+- Privacy mode hides money and units (`money*`, `units`); per-unit prices (`price`), percentages
+  and dates stay visible.
 
 ## Recipes
 

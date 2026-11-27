@@ -4,7 +4,7 @@ Step-by-step changes, each ending with `npm run check`. File paths are relative 
 
 ## Add a view
 
-1. Create `src/views/<id>.ts` (copy `home.ts` as a starting point):
+1. Create `src/views/<id>.ts` (`movements.ts` is a short example with a chart and a table):
 
    ```ts
    import { t } from '../i18n';
@@ -82,9 +82,9 @@ Test the migration in `test/store.test.ts`.
 
 ## Call an HTTP API
 
-- From Rust (no CORS, secrets stay out of the webview): add the host to `ALLOWED_HOSTS` in
-  `src-tauri/src/http.rs` and call `platform.httpGetJson(url)`. For POST, auth headers or parsing,
-  write a dedicated command in its own module with a shared `reqwest::Client` in managed state.
+- From Rust (no CORS, secrets stay out of the webview): write a dedicated command in its own
+  module with a shared `reqwest::Client` in managed state and a host allowlist checked on every
+  request and redirect, as `src-tauri/src/yahoo.rs` does for Yahoo Finance.
 - From the webview with `fetch`: add the origin to `connect-src` in the CSP in
   `src-tauri/tauri.conf.json`. Only for public APIs that send CORS headers.
 
@@ -130,8 +130,8 @@ Need another chart type (pie, scatter, treemap…)? Import it in `src/ui/charts.
 ## Change the look
 
 Palette and radius in `src/styles/tokens.css` (light and both dark blocks). Font: replace
-`@fontsource-variable/geist` in `src/main.ts` and `--font`. App icon: put a square SVG somewhere
-and run `npm run init-app -- --icon path/to/icon.svg --no-key --yes` or `npm run icons`.
+`@fontsource-variable/geist` in `src/main.ts` and `--font`. App icon: replace
+`src-tauri/icons/icon.svg` (and `public/icon.svg`) and run `npm run icons`.
 
 ## Import files
 

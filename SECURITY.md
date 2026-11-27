@@ -21,8 +21,9 @@ a bug in the UI (or injected content) is contained:
   paths it could reuse (`src-tauri/src/files.rs`). File size is capped.
 - **Whitelisted storage**: the page can only read and write the named JSON documents in the app
   data folder (`ALLOWED` in `src-tauri/src/storage.rs`).
-- **HTTP allowlist**: `http_get_json` only reaches HTTPS hosts in `ALLOWED_HOSTS`, also after
-  redirects, with a response size cap (`src-tauri/src/http.rs`).
+- **HTTP allowlist**: the only network access is to Yahoo Finance for quotes, from Rust: HTTPS to
+  the hosts in `ALLOWED_HOSTS`, also after redirects, with a response size cap
+  (`src-tauri/src/yahoo.rs`). Requests carry tickers only, nothing that identifies the user.
 - **Signed updates**: the updater only installs packages signed with the project's key
   (`plugins.updater.pubkey`). The signing key lives in a protected `release` environment that
   only `v*` tags can use; see `docs/release.md`.

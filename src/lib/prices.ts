@@ -34,7 +34,7 @@ export interface Quote extends DaySeries {
 
 export interface QuoteSource {
   history(ticker: string, from: Day): Promise<Quote | null>;
-  search(q: string): Promise<{ symbol: string }[]>;
+  search(q: string): Promise<{ symbol: string; name?: string; exchange?: string }[]>;
 }
 
 export type PriceSource = 'yahoo' | 'manual' | 'cost' | 'fx';

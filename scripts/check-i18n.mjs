@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const DYNAMIC = ['theme.'];
+const DYNAMIC = ['theme.', 'evo.period.'];
 
 const es = readFileSync(join(root, 'src/i18n/es.ts'), 'utf8');
 const keys = [...es.matchAll(/^\s{2}'([\w.]+)':/gm)].map((m) => m[1]);

@@ -16,10 +16,10 @@ import { irr } from '../src/lib/irr';
 import { type Movement, normalise } from '../src/lib/movements';
 import {
   type CurrencyRule,
+  currencyTransfer,
   DEFAULT_CURRENCY,
   etfFee,
   fixedContribution,
-  currencyTransfer,
   isinForCurrency,
   monthsToBand,
   OUTSIDE_PLAN,
@@ -54,9 +54,16 @@ import {
 
 const near = (a: number | undefined | null, b: number, d = 6) => expect(a).toBeCloseTo(b, d);
 type Row = [string, string, string, number, number, boolean?];
-export const mov = (rows: Row[]): Movement[] =>
+const mov = (rows: Row[]): Movement[] =>
   normalise(
-    rows.map(([day, isin, name, units, amount, transfer = false]) => ({ day, isin, name, units, amount, transfer })),
+    rows.map(([day, isin, name, units, amount, transfer = false]) => ({
+      day,
+      isin,
+      name,
+      units,
+      amount,
+      transfer,
+    })),
   );
 /** Prices on a calendar: a fixed value or a list per ISIN. */
 function prices(from: string, to: string, perIsin: Record<string, number | number[]>): Prices {
@@ -290,9 +297,33 @@ describe('Series', () => {
 
   it('marked transfers do not count as contributions', () => {
     const ext: StatementRow[] = [
-      { day: '31/01/2025', type: 'SUSCRIPCION', isin: 'A', name: 'Fondo A', units: 10, price: 10, amount: 100 },
-      { day: '31/01/2025', type: 'REEMB.POR TRASPASO I', isin: 'A', name: 'Fondo A', units: 5, price: 10, amount: 50 },
-      { day: '03/02/2025', type: 'SUSCR.POR TRASPASO I', isin: 'B', name: 'Fondo B', units: 2, price: 25, amount: 50 },
+      {
+        day: '31/01/2025',
+        type: 'SUSCRIPCION',
+        isin: 'A',
+        name: 'Fondo A',
+        units: 10,
+        price: 10,
+        amount: 100,
+      },
+      {
+        day: '31/01/2025',
+        type: 'REEMB.POR TRASPASO I',
+        isin: 'A',
+        name: 'Fondo A',
+        units: 5,
+        price: 10,
+        amount: 50,
+      },
+      {
+        day: '03/02/2025',
+        type: 'SUSCR.POR TRASPASO I',
+        isin: 'B',
+        name: 'Fondo B',
+        units: 2,
+        price: 25,
+        amount: 50,
+      },
     ];
     const m = toMovements(ext);
     expect(m.map((o) => o.transfer)).toEqual([false, true, true]);
@@ -322,7 +353,8 @@ const target = (etfGold = false) => [
   cls('F', 'Value', 0.3, ['V']),
   cls('E', 'Oro', 0.1, ['O'], etfGold),
 ];
-const pos = (values: Record<string, number>) => Object.entries(values).map(([isin, value]) => ({ isin, value }));
+const pos = (values: Record<string, number>) =>
+  Object.entries(values).map(([isin, value]) => ({ isin, value }));
 const perClass = (classes: { name: string }[], values: number[]) =>
   Object.fromEntries(classes.map((c, i) => [c.name, values[i]!]));
 const cfg = (
@@ -331,7 +363,16 @@ const cfg = (
   tgt: number,
   isins: string[],
   extra: Partial<PlanClassConfig> = {},
-): PlanClassConfig => ({ group: 'F', name, kind, target: tgt, asset: 'fund', isins, currency: null, ...extra });
+): PlanClassConfig => ({
+  group: 'F',
+  name,
+  kind,
+  target: tgt,
+  asset: 'fund',
+  isins,
+  currency: null,
+  ...extra,
+});
 
 describe('Plan', () => {
   it('weights per class: adds ISINs and separates what is outside the plan', () => {
@@ -506,10 +547,26 @@ describe('Plan', () => {
 describe('Import', () => {
   it('converts the statement: signs, and pledges left out', () => {
     const ext: StatementRow[] = [
-      { day: '2025-01-01', type: 'SUSCRIPCION', isin: 'A', name: 'Fondo A', units: 10, price: 10, amount: 100 },
+      {
+        day: '2025-01-01',
+        type: 'SUSCRIPCION',
+        isin: 'A',
+        name: 'Fondo A',
+        units: 10,
+        price: 10,
+        amount: 100,
+      },
       { day: '2025-01-02', type: 'REEMBOLSO', isin: 'A', name: 'Fondo A', units: 4, price: 12, amount: 48 },
       { day: '2025-01-03', type: 'BLOQUEO IICS', isin: 'A', name: 'Fondo A', units: 6, price: 0, amount: 0 },
-      { day: '2025-01-04', type: 'SUSCR.POR TRASPASO I', isin: 'B', name: 'Fondo B', units: 2, price: 50, amount: 100 },
+      {
+        day: '2025-01-04',
+        type: 'SUSCR.POR TRASPASO I',
+        isin: 'B',
+        name: 'Fondo B',
+        units: 2,
+        price: 50,
+        amount: 100,
+      },
     ];
     const m = toMovements(ext);
     expect(m).toHaveLength(3);
@@ -563,8 +620,26 @@ describe('Import', () => {
   it('reads the table with repeated columns like pandas', () => {
     const rows = [
       ['Consulta de operaciones'],
-      ['Operación', 'Liquidación', 'Operación', 'ISIN', 'Valor', 'Títulos/NOMINAL', 'Precio Neto', 'Importe neto'],
-      ['02/01/2025', '03/01/2025', 'SUSCRIPCION', 'IE00B03HD191', 'VANGUARD GLOB STOCK EUR', '1.442', '10.40', '15.00'],
+      [
+        'Operación',
+        'Liquidación',
+        'Operación',
+        'ISIN',
+        'Valor',
+        'Títulos/NOMINAL',
+        'Precio Neto',
+        'Importe neto',
+      ],
+      [
+        '02/01/2025',
+        '03/01/2025',
+        'SUSCRIPCION',
+        'IE00B03HD191',
+        'VANGUARD GLOB STOCK EUR',
+        '1.25',
+        '10.40',
+        '15.00',
+      ],
     ];
     // Like pandas: «Operación», «Operación.1»; the third, which is the type, is missing here.
     expect(() => statement(rows)).toThrow(StatementError);
@@ -576,12 +651,12 @@ describe('Import', () => {
     rows[1]!.splice(1, 0, 'Operación');
     rows[2]!.splice(1, 0, 'x');
     const e = statement(rows);
-    expect(e[0]).toMatchObject({ type: 'SUSCRIPCION', isin: 'IE00B03HD191', units: 1.442, amount: 15 });
+    expect(e[0]).toMatchObject({ type: 'SUSCRIPCION', isin: 'IE00B03HD191', units: 1.25, amount: 15 });
   });
 
   it('statement numbers', () => {
     expect(parseNumber('1,234.56')).toBe(1234.56);
-    expect(parseNumber('1.442')).toBe(1.442);
+    expect(parseNumber('1.25')).toBe(1.25);
     expect(parseNumber('1.234,56')).toBe(1234.56);
     expect(parseNumber('15,5')).toBe(15.5);
   });

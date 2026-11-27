@@ -6,7 +6,7 @@ export const APP = {
   /** Machine name: backup files, localStorage prefix, log names. Lowercase, dashes. */
   id: 'rumbo',
   /** Human name shown in the window, sidebar and dialogs. */
-  name: "Rumbo",
+  name: 'Rumbo',
   /** GitHub "owner/repo", used for the "Report a problem" link. Empty to hide it. */
   repo: 'lrdchanels/rumbo',
 } as const;

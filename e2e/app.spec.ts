@@ -1,8 +1,7 @@
-// End-to-end tests in a plain browser (the platform falls back to localStorage, see
-// src/platform/browser.ts). Run `npm run e2e`; `npx playwright test --ui` to debug.
+// End-to-end tests in a plain browser (the platform falls back to localStorage and made-up quotes,
+// see src/platform/browser.ts). Run `npm run e2e`; `npx playwright test --ui` to debug.
 
-import { expect, test } from '@playwright/test';
-import { APP } from '../src/app.config';
+import { expect, type Page, test } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -10,37 +9,130 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test('opens on the home view in Spanish', async ({ page }) => {
-  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
-  await expect(
-    page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Inicio' }),
-  ).toHaveAttribute('aria-current', 'page');
+/** A statement as Inversis exports it: HTML in ISO-8859-1, header on two rows. */
+const STATEMENT = `<html><body><table border="1">
+  <tr><th colspan="2">Fechas</th><th rowspan="2">Operación</th><th rowspan="2">Mercado</th><th rowspan="2">Operación</th>
+    <th rowspan="2">ISIN</th><th rowspan="2">Valor</th><th rowspan="2">Títulos/NOMINAL</th><th rowspan="2">Divisa</th>
+    <th rowspan="2">Precio Neto</th><th rowspan="2">Importe neto</th></tr>
+  <tr><th>Operación</th><th>Liquidación</th></tr>
+  <tr><td>02/01/2025</td><td>03/01/2025</td><td>1</td><td>FONDOS</td><td>SUSCRIPCION</td>
+    <td>IE00B03HD191</td><td>VANGUARD GLOBAL STOCK INDEX</td><td x:num="10">10</td><td>EUR</td><td x:num="40">40</td><td x:num="400">400</td></tr>
+  <tr><td>03/02/2025</td><td>04/02/2025</td><td>2</td><td>FONDOS</td><td>SUSCRIPCION</td>
+    <td>IE00B03HD191</td><td>VANGUARD GLOBAL STOCK INDEX</td><td x:num="5">5</td><td>EUR</td><td x:num="42">42</td><td x:num="210">210</td></tr>
+</table></body></html>`;
+
+async function importStatement(page: Page) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Importar extracto' }).first().click();
+  await (await chooser).setFiles({
+    name: 'extracto.xls',
+    mimeType: 'application/vnd.ms-excel',
+    buffer: Buffer.from(STATEMENT, 'latin1'),
+  });
+}
+
+test('without data it opens on the welcome screen in Spanish', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Tu cartera de fondos, clara' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Ver una cartera de ejemplo' })).toBeVisible();
 });
 
-test('adds an item, persists it and hides amounts in private mode', async ({ page }) => {
-  const form = page.getByTestId('add-item');
-  await form.getByLabel('Nombre').fill('Primero');
-  await form.getByLabel('Importe').fill('1234.5');
-  await form.getByRole('button', { name: 'Añadir' }).click();
+test('the sample portfolio paints every view without errors and is never saved', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+  await expect(page.getByText('Estás viendo una cartera de ejemplo')).toBeVisible();
 
-  const row = page.getByRole('row', { name: /Primero/ });
-  await expect(row).toContainText('1.234,50');
+  const views = [
+    ['Resumen', 'Tu cartera'],
+    ['Plan', 'Qué comprar este mes'],
+    ['Evolución', 'Tu cartera en el tiempo'],
+    ['Fondos', 'Posiciones abiertas'],
+    ['Movimientos', 'Aportación neta por mes'],
+    ['Fiscal', /Ganancias y pérdidas de \d{4}/],
+  ] as const;
+  const nav = page.getByRole('navigation', { name: 'Secciones' });
+  for (const [link, heading] of views) {
+    await nav.getByRole('link', { name: link }).click();
+    await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
+    await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
+  }
+
+  // Private mode hides money in the header.
+  await page.getByRole('button', { name: 'Ocultar importes' }).click();
+  await expect(page.locator('.lead .value')).toContainText('••••');
+
+  for (const route of ['#settings/plan', '#settings/funds', '#settings/orders', '#settings/data', '#nope']) {
+    await page.goto(`/${route}`);
+    await page.waitForLoadState('networkidle');
+  }
+  expect(errors).toEqual([]);
+  await expect(page.locator('.crash')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('rumbo:movimientos'))).toBeNull();
+});
+
+test('imports a statement, adds only what is new and keeps it after a reload', async ({ page }) => {
+  await importStatement(page);
+  await expect(page.getByText('2 operaciones nuevas guardadas; 2 operaciones en total.')).toBeVisible();
+  await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+
+  await importStatement(page);
+  await expect(page.getByText('El extracto no trae nada nuevo')).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('row', { name: /Primero/ })).toBeVisible();
+  await page
+    .getByRole('navigation', { name: 'Secciones' })
+    .getByRole('link', { name: 'Movimientos' })
+    .click();
+  await expect(page.getByRole('row', { name: /Vanguard Global Stock Index/ })).toHaveCount(2);
+});
 
-  await page.getByRole('button', { name: 'Ocultar importes' }).click();
-  await expect(page.getByRole('row', { name: /Primero/ })).toContainText('••••');
-  await expect(page.getByRole('button', { name: 'Mostrar importes' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+test('loads the files Rumbo 0.2 left behind', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'rumbo:config',
+      JSON.stringify({
+        version: 1,
+        plan: [
+          {
+            grupo: 'Indexado',
+            clase: 'Global',
+            tipo: 'plan',
+            activo: 'fondo',
+            objetivo: 100,
+            isins: ['IE00B03HD191'],
+            divisa: null,
+          },
+        ],
+        fondos: { IE00B03HD191: { ticker: 'X.F', nombre: 'Mi fondo global' } },
+        ordenes: {},
+        benchmark: { ticker: 'X.F', nombre: 'Mi fondo global' },
+        preferencias: { tema: 'oscuro', privado: false, actualizaciones: true },
+      }),
+    );
+    localStorage.setItem(
+      'rumbo:movimientos',
+      JSON.stringify([
+        {
+          fecha: '2025-01-02',
+          isin: 'IE00B03HD191',
+          nombre: 'VANGUARD',
+          participaciones: 10,
+          importe: 400,
+          traspaso: false,
+        },
+      ]),
+    );
+  });
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(page.getByText('Plan en banda')).toBeVisible();
+  await page.goto('/#funds');
+  await expect(page.locator('.sheet-head select')).toContainText('Mi fondo global');
 });
 
 test('settings: theme and language apply to the whole app', async ({ page }) => {
-  await page.getByRole('link', { name: 'Ajustes' }).click();
-  await expect(page).toHaveURL(/#settings/);
-
+  await page.goto('/#settings/general');
   await page.getByRole('radio', { name: 'Tema oscuro' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
@@ -53,37 +145,28 @@ test('settings: theme and language apply to the whole app', async ({ page }) => 
   await expect(page.getByRole('heading', { name: 'General' })).toBeVisible();
 });
 
-test('settings sections are routes', async ({ page }) => {
-  await page.goto('/#settings/about');
-  await expect(page.getByTestId('version')).toHaveText('Versión dev');
-  await page.getByRole('link', { name: 'Datos' }).click();
-  await expect(page).toHaveURL(/#settings\/data/);
-  await expect(page.getByRole('button', { name: 'Guardar copia' })).toBeVisible();
+test('the plan editor saves a valid plan', async ({ page }) => {
+  await importStatement(page);
+  await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+  await page.goto('/#settings/plan');
+  await page.getByRole('button', { name: 'Crear a partir de mi cartera actual' }).click();
+  await expect(page.getByText('Las clases del plan suman 100,0 %')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar plan' }).click();
+  await expect(page.getByText('Plan guardado.')).toBeVisible();
+  await page.goto('/#plan');
+  await expect(page.getByRole('heading', { name: 'Qué comprar este mes' })).toBeVisible();
 });
 
-test('backup downloads a JSON file with the data', async ({ page }) => {
-  const form = page.getByTestId('add-item');
-  await form.getByLabel('Nombre').fill('Copia');
-  await form.getByLabel('Importe').fill('10');
-  await form.getByRole('button', { name: 'Añadir' }).click();
-
+test('backup downloads a JSON file with the operations', async ({ page }) => {
+  await importStatement(page);
+  await expect(page.getByText('Valor de tu cartera')).toBeVisible();
   await page.goto('/#settings/data');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar copia' }).click();
   const file = await download;
-  expect(file.suggestedFilename()).toMatch(new RegExp(`^${APP.id}-backup-\\d{4}-\\d{2}-\\d{2}\\.json$`));
+  expect(file.suggestedFilename()).toMatch(/^rumbo-copia-\d{4}-\d{2}-\d{2}\.json$/);
   const text = await (await file.createReadStream()).toArray();
   const backup = JSON.parse(Buffer.concat(text).toString('utf8'));
-  expect(backup.docs.data.value.items[0].name).toBe('Copia');
-});
-
-test('no uncaught errors while navigating', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  for (const route of ['#home', '#settings/general', '#settings/data', '#settings/about', '#nope']) {
-    await page.goto(`/${route}`);
-    await page.waitForLoadState('networkidle');
-  }
-  expect(errors).toEqual([]);
-  await expect(page.locator('.crash')).toHaveCount(0);
+  expect(backup.docs.movimientos.value.movements).toHaveLength(2);
+  expect(backup.docs.cache_precios).toBeUndefined();
 });

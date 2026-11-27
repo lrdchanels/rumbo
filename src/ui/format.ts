@@ -127,3 +127,67 @@ export const monthYear = (d: Day): string => df({ month: 'long', year: 'numeric'
 /** Short month names for the current locale (chart axes). */
 export const monthNames = (): string[] =>
   Array.from({ length: 12 }, (_, m) => df({ month: 'short' }).format(Date.UTC(2020, m, 1)));
+
+/* ---------- Rumbo ---------- */
+
+/** Fund units: with the NAV they would reveal how much you hold, so they hide in private mode. */
+export const units = (v: number | null | undefined, decimals = 4): string =>
+  isPrivateMode ? HIDDEN : number(v, decimals);
+
+/** Price per unit (a NAV): it does not say how much you have, so it stays visible. */
+export function price(v: number | null | undefined, decimals = 2, currency = CURRENCY): string {
+  if (missing(v)) return '—';
+  return nf({
+    style: 'currency',
+    currency,
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(v);
+}
+
+/** Difference in percentage points: 0.012 → '+1,2 pp'. */
+export const pp = (v: number | null | undefined, decimals = 1): string =>
+  missing(v)
+    ? '—'
+    : `${nf({ signDisplay: 'exceptZero', minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v * 100)} pp`;
+
+/** Day number → '31/01'. */
+export const dateShort = (d: Day): string => df({ day: '2-digit', month: '2-digit' }).format(ms(d));
+
+/** Month key (lib/dates monthKey) → 'enero de 2025'. */
+export const monthLong = (k: number): string =>
+  df({ month: 'long', year: 'numeric' }).format(Date.UTC(Math.floor(k / 12), k % 12, 1));
+
+const ACRONYMS = new Set([
+  'EUR',
+  'USD',
+  'ETF',
+  'ETC',
+  'ETP',
+  'FI',
+  'MSCI',
+  'S&P',
+  'II',
+  'III',
+  'IV',
+  'SA',
+  'SICAV',
+  'ACC',
+  'DIST',
+  'BTC',
+  'UCITS',
+  'ESG',
+  'SRI',
+  'USA',
+  'EM',
+]);
+
+/** Readable fund name: statements write them in capitals. Names with lower case are left alone. */
+export function fundName(n: string | null | undefined): string {
+  const s = String(n ?? '').trim();
+  if (!s || s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/\S+/g, (p, i: number) => {
+    if (ACRONYMS.has(p.toUpperCase())) return p.toUpperCase();
+    return i === 0 || p.length > 3 ? p[0]!.toUpperCase() + p.slice(1) : p;
+  });
+}

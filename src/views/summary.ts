@@ -1,0 +1,296 @@
+// Summary: a map of the portfolio (treemap by group, colour = return in the period) and a waterfall
+// of what moved its value in that same period.
+
+import { t } from '../i18n';
+import { day, yearOf } from '../lib/dates';
+import { OUTSIDE_PLAN } from '../lib/plan';
+import { contribution, periodReturns } from '../lib/series';
+import type { Model } from '../model';
+import { type ChartOption, chart, colors, mix, textOn, valueAxis } from '../ui/charts';
+import { section, segmented } from '../ui/components';
+import { fundName, money0, moneyCompact, moneySigned, percentSigned } from '../ui/format';
+import { el, esc, html } from '../ui/html';
+import type { View } from './types';
+
+type Period = 'month' | 'year' | '12m' | 'all';
+
+function fromDay(period: Period, m: Model): number {
+  if (period === 'all') return m.cal.d0;
+  if (period === 'year') return day(`${yearOf(m.today)}-01-01`);
+  return m.today - (period === 'month' ? 30 : 365);
+}
+
+/** Colour of a return: green or red, more intense up to `cap` (the 90th percentile). */
+function returnColour(r: number | null | undefined, cap: number, c: ReturnType<typeof colors>): string {
+  if (r === null || r === undefined || Number.isNaN(r)) return c.neutral;
+  const k = Math.min(Math.abs(r) / cap, 1);
+  // Mixed with the neutral grey: treemaps do not honour transparency.
+  return mix(r >= 0 ? c.up : c.down, c.neutral, 0.25 + 0.75 * k);
+}
+
+export const summary: View = {
+  id: 'summary',
+  title: 'nav.summary',
+  icon: 'summary',
+  nav: 'main',
+  data: true,
+  render(root, ctx) {
+    const m = ctx.model!;
+    const period = (ctx.state.period as Period | undefined) ?? 'month';
+    const from = fromDay(period, m);
+    const { startValue, contributed, byFund } = contribution(m.mov, m.prices, from);
+    const name = (isin: string) => fundName(m.mov.find((o) => o.isin === isin)?.name ?? isin);
+    const periods: { value: Period; text: string }[] = [
+      { value: 'month', text: t('summary.period.month') },
+      { value: 'year', text: t('summary.period.year') },
+      { value: '12m', text: t('summary.period.12m') },
+      { value: 'all', text: t('summary.period.all') },
+    ];
+
+    // Reading of the period for the waterfall's subtitle.
+    const funds = [...byFund].filter(([, v]) => Math.abs(v) > 0.005);
+    const earned = funds.reduce((s, [, v]) => s + v, 0);
+    const when = {
+      month: t('summary.when.month'),
+      year: t('summary.when.year', { year: yearOf(m.today) }),
+      '12m': t('summary.when.12m'),
+      all: t('summary.when.all'),
+    }[period];
+    let reading = t(earned >= 0 ? 'summary.reading.gained' : 'summary.reading.lost', {
+      when,
+      amount: money0(Math.abs(earned)),
+    });
+    const best = funds.reduce<[string, number] | null>((a, b) => (b[1] > (a?.[1] ?? 0) ? b : a), null);
+    const worst = funds.reduce<[string, number] | null>((a, b) => (b[1] < (a?.[1] ?? 0) ? b : a), null);
+    if (best) reading += t('summary.reading.best', { fund: name(best[0]), amount: moneySigned(best[1]) });
+    if (worst) reading += t('summary.reading.worst', { fund: name(worst[0]), amount: moneySigned(worst[1]) });
+
+    root.append(
+      el(html`
+        <section class="block">
+          ${section(t('summary.map.title'), t('summary.map.sub'), segmented('period', periods, period))}
+          ${m.pos.length ? html`<div class="chart g-map"></div>` : html`<p class="note">${t('summary.noPositions')}</p>`}
+        </section>`),
+      el(html`
+        <section class="block">
+          ${section(t('summary.waterfall.title'), `${reading}.`)}
+          <div class="chart g-waterfall"></div>
+        </section>`),
+    );
+
+    root.querySelector('[data-seg="period"]')!.addEventListener('click', (e) => {
+      const b = (e.target as Element).closest<HTMLElement>('[data-value]');
+      if (b) {
+        ctx.state.period = b.dataset.value;
+        ctx.rerender();
+      }
+    });
+
+    const c = colors();
+
+    /* ---------- map ---------- */
+    if (m.pos.length) {
+      const ret =
+        period === 'all'
+          ? new Map(m.pos.map((p) => [p.isin, p.ret]))
+          : periodReturns(
+              m.prices,
+              from,
+              m.pos.map((p) => p.isin),
+            );
+      const abs = m.pos.map((p) => Math.abs(ret.get(p.isin) ?? 0)).sort((a, b) => a - b);
+      const cap = Math.max(abs[Math.floor(0.9 * (abs.length - 1))] ?? 0, 0.005);
+      const groups = new Map<string, typeof m.pos>();
+      for (const p of m.pos) {
+        const g = m.groupOf.size ? (m.groupOf.get(p.isin) ?? OUTSIDE_PLAN) : t('summary.portfolio');
+        const label = g === OUTSIDE_PLAN ? t('plan.outside') : g || t('plan.noGroup');
+        groups.set(label, [...(groups.get(label) ?? []), p]);
+      }
+      const data = [...groups].map(([g, ps]) => {
+        const value = ps.reduce((s, p) => s + p.value, 0);
+        const r = ps.reduce((s, p) => s + (ret.get(p.isin) ?? 0) * p.value, 0) / value;
+        return {
+          name: g,
+          value,
+          ret: r,
+          children: ps.map((p) => {
+            const colour = returnColour(ret.get(p.isin), cap, c);
+            return {
+              name: fundName(p.name),
+              value: p.value,
+              ret: ret.get(p.isin),
+              itemStyle: { color: colour },
+              label: { color: textOn(colour) },
+            };
+          }),
+        };
+      });
+      chart(
+        root.querySelector<HTMLElement>('.g-map')!,
+        {
+          tooltip: {
+            formatter: (p: { name: string; value: number; data: { ret: number } }) =>
+              `<div class="tt"><div class="tt-head">${esc(p.name)}</div>${esc(money0(p.value))}, ${esc(percentSigned(p.data.ret))}</div>`,
+          },
+          series: [
+            {
+              type: 'treemap',
+              data,
+              roam: false,
+              nodeClick: false,
+              breadcrumb: { show: false },
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              sort: 'desc',
+              levels: [
+                {
+                  itemStyle: {
+                    gapWidth: 8,
+                    borderWidth: 0,
+                    color: 'transparent',
+                    borderColor: 'transparent',
+                  },
+                },
+                {
+                  itemStyle: {
+                    borderWidth: 0,
+                    gapWidth: 6,
+                    borderColor: 'transparent',
+                    color: 'transparent',
+                  },
+                  upperLabel: {
+                    show: true,
+                    height: 22,
+                    color: c.text2,
+                    fontWeight: 600,
+                    fontSize: 12,
+                    formatter: (p: { name: string; data: { ret: number } }) =>
+                      `${p.name}  ${percentSigned(p.data.ret, 1)}`,
+                  },
+                },
+                {
+                  itemStyle: { borderWidth: 0, gapWidth: 2, borderRadius: 4 },
+                  label: {
+                    show: true,
+                    color: '#fff',
+                    fontSize: 12,
+                    lineHeight: 16,
+                    overflow: 'truncate',
+                    formatter: (p: { name: string; value: number; data: { ret: number } }) =>
+                      `{n|${p.name}}\n${money0(p.value)}\n${percentSigned(p.data.ret)}`,
+                    rich: { n: { fontWeight: 600, fontSize: 12.5 } },
+                  },
+                },
+              ],
+            },
+          ],
+        },
+        430,
+      );
+    }
+
+    /* ---------- waterfall ---------- */
+    const held = new Set(m.pos.map((p) => p.isin));
+    let steps: [string, number][] = funds.filter(([i]) => held.has(i)).map(([i, v]) => [name(i), v]);
+    const closedSum = funds.filter(([i]) => !held.has(i)).reduce((s, [, v]) => s + v, 0);
+    const totalAbs = Math.max(
+      steps.reduce((s, [, v]) => s + Math.abs(v), 0),
+      1,
+    );
+    const small = steps.filter(([, v]) => Math.abs(v) < 0.02 * totalAbs);
+    steps = steps.filter(([, v]) => Math.abs(v) >= 0.02 * totalAbs).sort((a, b) => b[1] - a[1]);
+    if (Math.abs(closedSum) > 0.005) steps.push([t('summary.closedFunds'), closedSum]);
+    if (small.length)
+      steps.push([t('summary.rest', { count: small.length }), small.reduce((s, [, v]) => s + v, 0)]);
+
+    interface Row {
+      name: string;
+      kind: 'total' | 'step' | 'end';
+      v: number;
+      base: number;
+      height: number;
+    }
+    const rows: Row[] = [];
+    if (startValue) rows.push({ name: t('summary.start'), kind: 'total', v: startValue, base: 0, height: 0 });
+    rows.push({
+      name: t('summary.contributions'),
+      kind: startValue ? 'step' : 'total',
+      v: contributed,
+      base: 0,
+      height: 0,
+    });
+    for (const [n, v] of steps) rows.push({ name: n, kind: 'step', v, base: 0, height: 0 });
+    // Base of each bar: the steps float over the running total.
+    let acc = 0;
+    for (const r of rows) {
+      if (r.kind === 'total') {
+        r.height = r.v;
+        acc = r.v;
+        continue;
+      }
+      r.base = r.v >= 0 ? acc : acc + r.v;
+      r.height = Math.abs(r.v);
+      acc += r.v;
+    }
+    rows.push({ name: t('summary.now'), kind: 'end', v: acc, base: 0, height: acc });
+
+    // With the whole starting value, steps of a few hundred euros would not show: the axis is
+    // cut to the stretch the portfolio moves in.
+    const levels = rows
+      .slice(0, -1)
+      .flatMap((r) => (r.kind === 'step' ? [r.base, r.base + r.height] : [r.v]));
+    const low = Math.min(...levels);
+    const high = Math.max(...levels, acc);
+    const margin = Math.max((high - low) * 0.35, high * 0.005);
+    const axisMin = startValue ? Math.max(0, low - margin) : 0;
+    const colour = (r: Row) => (r.kind !== 'step' ? c.accent : r.v >= 0 ? c.up : c.down);
+    const label = (r: Row) => (r.kind === 'step' ? moneySigned(r.v) : money0(r.v));
+    const option: ChartOption = {
+      grid: { left: 4, right: 90, top: 4, bottom: 4, containLabel: true },
+      tooltip: {
+        trigger: 'item',
+        formatter: (p: { dataIndex: number }) => {
+          const r = rows[p.dataIndex]!;
+          return `<div class="tt"><div class="tt-head">${esc(r.name)}</div>${esc(label(r))}</div>`;
+        },
+      },
+      xAxis: { ...valueAxis(moneyCompact), min: axisMin, max: high + margin * 0.2 },
+      yAxis: {
+        type: 'category',
+        inverse: true,
+        data: rows.map((r) => r.name),
+        axisTick: { show: false },
+        axisLine: { show: false },
+        axisLabel: { color: c.text2, width: 190, overflow: 'truncate' },
+      },
+      series: [
+        {
+          type: 'bar',
+          stack: 'w',
+          silent: true,
+          itemStyle: { color: 'transparent' },
+          data: rows.map((r) => (r.kind === 'step' ? r.base : axisMin)),
+        },
+        {
+          type: 'bar',
+          stack: 'w',
+          barCategoryGap: '28%',
+          data: rows.map((r) => ({
+            value: r.kind === 'step' ? r.height : r.height - axisMin,
+            itemStyle: { color: colour(r), borderRadius: 3 },
+          })),
+          label: {
+            show: true,
+            position: 'right',
+            color: c.text2,
+            fontSize: 12,
+            formatter: (p: { dataIndex: number }) => label(rows[p.dataIndex]!),
+          },
+        },
+      ],
+    };
+    chart(root.querySelector<HTMLElement>('.g-waterfall')!, option, 60 + 32 * rows.length);
+  },
+};

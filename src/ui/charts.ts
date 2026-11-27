@@ -5,7 +5,7 @@
 //
 //   chart(el('<div class="chart"></div>'), { xAxis: …, yAxis: valueAxis(moneyCompact), series: […] }, 260);
 
-import { BarChart, LineChart, PieChart } from 'echarts/charts';
+import { BarChart, LineChart, PieChart, ScatterChart, TreemapChart } from 'echarts/charts';
 import {
   DataZoomInsideComponent,
   GridComponent,
@@ -18,12 +18,16 @@ import EN from 'echarts/lib/i18n/langEN.js';
 import ES from 'echarts/lib/i18n/langES.js';
 import { SVGRenderer } from 'echarts/renderers';
 import { getLocale } from '../i18n';
+import type { Calendar } from '../lib/series';
+import { dateMedium, percent } from './format';
 import { esc } from './html';
 
 echarts.use([
   LineChart,
   BarChart,
   PieChart,
+  ScatterChart,
+  TreemapChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -154,7 +158,8 @@ export function valueAxis(fmt: (v: number) => string = String, extra: ChartOptio
   const c = colors();
   return {
     type: 'value',
-    axisLabel: { color: c.text3, formatter: fmt },
+    // ECharts passes (value, index): only the value reaches fmt (moneyCompact takes a currency next).
+    axisLabel: { color: c.text3, formatter: (v: number) => fmt(v) },
     splitLine: { lineStyle: { color: c.grid, type: [3, 4] } },
     ...extra,
   };
@@ -171,15 +176,18 @@ export const legend = (extra: ChartOption = {}): ChartOption => ({
   ...extra,
 });
 
-interface TooltipParam {
+export interface TooltipParam {
   value: unknown;
+  axisValue?: unknown;
+  dataIndex: number;
   color: string;
   seriesName: string;
   axisValueLabel?: string;
 }
 
-/** Axis tooltip: a heading and one line per series with its colour. */
-export function axisTooltip(fmt: (v: number) => string): ChartOption {
+/** Axis tooltip: a heading and one line per series with its colour. `head` overrides the heading
+ *  (default: ECharts' axis label; on a time axis pass timeHead). */
+export function axisTooltip(fmt: (v: number) => string, head?: (ps: TooltipParam[]) => string): ChartOption {
   return {
     trigger: 'axis',
     axisPointer: { type: 'line', lineStyle: { color: colors().grid } },
@@ -191,7 +199,61 @@ export function axisTooltip(fmt: (v: number) => string): ChartOption {
           ({ p, v }) =>
             `<div class="tt-row"><i style="background:${esc(p.color)}"></i>${esc(p.seriesName)}<b>${esc(fmt(Number(v)))}</b></div>`,
         );
-      return `<div class="tt"><div class="tt-head">${esc(ps[0]?.axisValueLabel ?? '')}</div>${rows.join('')}</div>`;
+      const title = head ? head(ps) : (ps[0]?.axisValueLabel ?? '');
+      return `<div class="tt"><div class="tt-head">${esc(title)}</div>${rows.join('')}</div>`;
     },
   };
+}
+
+/* ---------- Rumbo ---------- */
+
+export const MS_DAY = 86_400_000;
+
+/** Heading for a time axis tooltip: the day of the point. */
+export const timeHead = (ps: TooltipParam[]): string =>
+  dateMedium(Math.round(Number(ps[0]?.axisValue) / MS_DAY));
+
+/** Daily series on a calendar → [ms, value] points from index `from`, skipping NaN. */
+export function points(series: ArrayLike<number>, cal: Pick<Calendar, 'd0'>, from = 0): [number, number][] {
+  const out: [number, number][] = [];
+  for (let i = from; i < series.length; i++) {
+    const v = series[i]!;
+    if (!Number.isNaN(v)) out.push([(cal.d0 + i) * MS_DAY, v]);
+  }
+  return out;
+}
+
+/** Value axis in percent (fractions on the data). */
+export const percentAxis = (decimals = 0, extra: ChartOption = {}): ChartOption =>
+  valueAxis((v) => percent(v, decimals), extra);
+
+/** Mixes two #rrggbb colours: t = 1 → `a`, t = 0 → `b` (treemaps do not take transparency). */
+export function mix(a: string, b: string, t: number): string {
+  const rgb = (h: string) =>
+    [1, 3, 5].map((i) =>
+      Number.parseInt(
+        h
+          .replace('#', '')
+          .padEnd(7, '0')
+          .slice(i - 1, i + 1),
+        16,
+      ),
+    );
+  const x = rgb(a);
+  const y = rgb(b);
+  return `#${x
+    .map((v, i) =>
+      Math.round(v * t + y[i]! * (1 - t))
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
+/** Readable text colour on a #rrggbb background. */
+export function textOn(bg: string): string {
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => Number.parseInt(bg.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#14202e' : '#ffffff';
 }

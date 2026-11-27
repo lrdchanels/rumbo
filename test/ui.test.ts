@@ -30,10 +30,10 @@ describe('i18n', () => {
   it('fills placeholders and picks plural forms', () => {
     setLocale('es');
     expect(t('update.found', { version: '1.2.0' })).toBe('Hay una versión nueva: 1.2.0.');
-    expect(t('home.items.count', { count: 1, total: 'x' })).toBe('1 elemento, x en total');
-    expect(t('home.items.count', { count: 3, total: 'x' })).toBe('3 elementos, x en total');
+    expect(t('count.operations', { count: 1 })).toBe('1 operación');
+    expect(t('count.operations', { count: 3 })).toBe('3 operaciones');
     setLocale('en');
-    expect(t('home.items.count', { count: 1, total: 'x' })).toBe('1 item, x in total');
+    expect(t('count.operations', { count: 1 })).toBe('1 operation');
   });
 
   it('resolves the system language with a Spanish fallback', () => {

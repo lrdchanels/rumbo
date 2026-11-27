@@ -2,8 +2,8 @@
 
 ## One-time setup
 
-1. `npm run init-app` generates an updater key pair in `~/.tauri/<name>.key` and writes the public
-   key into `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Keep the private key out of git
+1. Rumbo's updater key pair is `~/.tauri/rumbo.key` (the same since 0.2); its public key is in
+   `src-tauri/tauri.conf.json` (`plugins.updater.pubkey`). Keep the private key out of git
    and backed up: if you lose it, installed apps cannot verify new versions.
 2. Put the private key in a protected `release` environment (not in repository secrets: any
    workflow run from any branch could read those):

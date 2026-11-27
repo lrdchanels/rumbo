@@ -1,8 +1,10 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions of the main window. The app's own commands (src-tauri/src) need no entry here; plugin APIs called from TypeScript do. openUrl only reaches github.com (the report-a-problem link): add the domains your app opens.",
-  "windows": ["main"],
+  "description": "Permissions of the main window. The app's own commands (src-tauri/src) need no entry here; plugin APIs called from TypeScript do. openUrl only reaches Rumbo's GitHub repo and the Inversis website (where the statement is downloaded).",
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-show",
@@ -10,10 +12,27 @@
     "core:window:allow-set-focus",
     "dialog:allow-ask",
     "dialog:allow-message",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://github.com/*" }] },
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/lrdchanels/rumbo*"
+        },
+        {
+          "url": "https://www.inversis.com/*"
+        }
+      ]
+    },
     {
       "identifier": "opener:allow-open-path",
-      "allow": [{ "path": "$APPDATA" }, { "path": "$APPLOG" }]
+      "allow": [
+        {
+          "path": "$APPDATA"
+        },
+        {
+          "path": "$APPLOG"
+        }
+      ]
     },
     "log:default",
     "notification:default",
