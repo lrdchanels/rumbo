@@ -198,7 +198,7 @@ function paintHeader() {
       <span>${pricesText}${app.refreshing ? html`<span class="refreshing">${t('header.refreshing')}</span>` : ''}</span>
       <span>${t('header.funds', { open: t('count.openFunds', { count: m.pos.length }), closed: t('count.closed', { count: closedCount }) })}</span>
       <span>${t('header.maxDrawdown', { pct: percent(m.drawdown[iMin]!, 1) })}</span>
-      ${out === null ? '' : out.length ? html`<a href="#plan" class="plan-status bad">${t('header.outOfBand', { classes: list(out) })}</a>` : html`<a href="#plan" class="plan-status ok">${t('header.inBand')}</a>`}
+      ${out === null ? '' : out.length ? html`<a href="#plan" class="plan-status bad" title="${list(out)}">${t('header.outOfBand', { count: out.length })}</a>` : html`<a href="#plan" class="plan-status ok">${t('header.inBand')}</a>`}
     </div>`);
 }
 

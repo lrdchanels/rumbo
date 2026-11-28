@@ -169,7 +169,7 @@ export const en: Messages = {
   'header.refreshing': ', updating…',
   'header.funds': '{open}, {closed}',
   'header.maxDrawdown': 'Maximum drawdown {pct}',
-  'header.outOfBand': 'Out of band: {classes}',
+  'header.outOfBand': { one: '{count} class out of band', other: '{count} classes out of band' },
   'header.inBand': 'Plan in band',
 
   'warn.offline': 'Could not connect to Yahoo Finance: prices are the last ones saved.',
@@ -300,8 +300,6 @@ export const en: Messages = {
   'plan.col.now': 'Weight now',
   'plan.col.after': 'After',
   'plan.col.target': 'Target',
-  'plan.col.group': 'Group',
-  'plan.col.deviation': 'Deviation',
   'plan.col.from': 'From',
   'plan.col.to': 'To',
   'plan.youChoose': 'You choose: {funds}',
@@ -323,17 +321,22 @@ export const en: Messages = {
     one: '{classes} is tactical: you buy and sell it yourself and it does not count in the plan.',
     other: '{classes} are tactical: you buy and sell them yourself and they do not count in the plan.',
   },
-  'plan.weights.title': 'Current weight against target',
-  'plan.groups.title': 'By group',
-  'plan.current': 'Current',
-  'plan.bands': 'more than {abs} points or more than {rel} % of its target',
+  'plan.weights.title': 'How you are doing against the plan',
+  'plan.weights.legend': 'The shaded area is the allowed band and the line, your target.',
+  'plan.weights.of': 'of {target}',
+  'plan.weights.inBand': 'In band',
+  'plan.weights.over': '{amount} over',
+  'plan.weights.under': '{amount} short',
+  'plan.rebalance.criteria':
+    'A class is out of band if it deviates more than {abs} points or more than {rel} % of its target.',
+  'plan.rebalance.change': 'Change bands',
   'plan.rebalance.title': 'Rebalancing',
   'plan.rebalance.transfers':
-    'Out of band ({bands}). With this month’s contribution, also make these transfers between funds, which are not taxed: they bring it back to target in few orders.',
-  'plan.rebalance.inBand': 'Everything in band ({bands}): no transfers needed this month.',
-  'plan.rebalance.fundsInBand': 'The funds are in band ({bands}).',
+    'With this month’s contribution, also make these transfers between funds. They are not taxed and bring the plan back to target in few orders.',
+  'plan.rebalance.inBand': 'Everything is in band: no transfers needed this month.',
+  'plan.rebalance.fundsInBand': 'The funds are in band.',
   'plan.rebalance.noDonor':
-    'Out of band ({bands}), but no fund has enough surplus to transfer: contributions will correct it.',
+    'Some classes are out of band, but no fund has enough surplus to transfer: contributions will correct it.',
   'plan.rebalance.etf': {
     one: ' {classes} is out, but an ETF cannot be transferred: if it is below, contributions correct it; if above, stop contributing to it and wait.',
     other:

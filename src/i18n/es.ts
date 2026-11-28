@@ -174,7 +174,7 @@ export const es = {
   'header.refreshing': ', actualizando…',
   'header.funds': '{open}, {closed}',
   'header.maxDrawdown': 'Caída máxima {pct}',
-  'header.outOfBand': 'Fuera de banda: {classes}',
+  'header.outOfBand': { one: '{count} clase fuera de banda', other: '{count} clases fuera de banda' },
   'header.inBand': 'Plan en banda',
 
   'warn.offline': 'No se ha podido conectar con Yahoo Finance: los precios son los últimos guardados.',
@@ -304,8 +304,6 @@ export const es = {
   'plan.col.now': 'Peso ahora',
   'plan.col.after': 'Después',
   'plan.col.target': 'Objetivo',
-  'plan.col.group': 'Grupo',
-  'plan.col.deviation': 'Desviación',
   'plan.col.from': 'Desde',
   'plan.col.to': 'Hacia',
   'plan.youChoose': 'Eliges tú: {funds}',
@@ -327,17 +325,22 @@ export const es = {
     one: '{classes} es táctica: la compras y vendes tú y no cuenta en el plan.',
     other: '{classes} son tácticas: las compras y vendes tú y no cuentan en el plan.',
   },
-  'plan.weights.title': 'Peso actual frente a objetivo',
-  'plan.groups.title': 'Por grupo',
-  'plan.current': 'Actual',
-  'plan.bands': 'más de {abs} puntos o más de un {rel} % de su objetivo',
+  'plan.weights.title': 'Cómo vas frente al plan',
+  'plan.weights.legend': 'La zona sombreada es la banda permitida y la raya, tu objetivo.',
+  'plan.weights.of': 'de {target}',
+  'plan.weights.inBand': 'En banda',
+  'plan.weights.over': 'Sobran {amount}',
+  'plan.weights.under': 'Faltan {amount}',
+  'plan.rebalance.criteria':
+    'Una clase está fuera de banda si se desvía más de {abs} puntos o más de un {rel} % de su objetivo.',
+  'plan.rebalance.change': 'Cambiar bandas',
   'plan.rebalance.title': 'Rebalanceo',
   'plan.rebalance.transfers':
-    'Fuera de banda ({bands}). Con la aportación de este mes, haz también estos traspasos entre fondos, que no tributan: lo devuelven a su objetivo en pocas órdenes.',
-  'plan.rebalance.inBand': 'Todo dentro de banda ({bands}): este mes no hace falta traspasar.',
-  'plan.rebalance.fundsInBand': 'Los fondos están en banda ({bands}).',
+    'Con la aportación de este mes, haz también estos traspasos entre fondos. No tributan y devuelven el plan a su objetivo en pocas órdenes.',
+  'plan.rebalance.inBand': 'Todo está en banda: este mes no hace falta traspasar.',
+  'plan.rebalance.fundsInBand': 'Los fondos están en banda.',
   'plan.rebalance.noDonor':
-    'Fuera de banda ({bands}), pero ningún fondo va sobrado para traspasar: lo corrigen las aportaciones.',
+    'Hay clases fuera de banda, pero ningún fondo va sobrado para traspasar: lo corrigen las aportaciones.',
   'plan.rebalance.etf': {
     one: ' {classes} está fuera, pero un ETF no admite traspasos: si va por debajo lo corrigen las aportaciones; si va por encima, deja de aportarle y espera.',
     other:
