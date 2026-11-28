@@ -254,10 +254,20 @@ export function mix(a: string, b: string, t: number): string {
     .join('')}`;
 }
 
-/** Readable text colour on a #rrggbb background. */
-export function textOn(bg: string): string {
+/** Relative luminance (WCAG) of a #rrggbb colour. */
+function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5]
-    .map((i) => Number.parseInt(bg.slice(i, i + 2), 16) / 255)
+    .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
     .map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)) as [number, number, number];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.3 ? '#14202e' : '#ffffff';
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * The same hue, darkened just enough for white text on it to read (contrast 4.5:1), so labels on
+ * coloured tiles are always white whatever the theme or how bright the colour is.
+ */
+export function underWhite(bg: string): string {
+  let c = bg;
+  for (let k = 0.92; luminance(c) > 0.183 && k > 0; k -= 0.08) c = mix(bg, '#000000', k);
+  return c;
 }

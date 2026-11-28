@@ -12,17 +12,7 @@ import { DEAD_DAYS } from '../lib/prices';
 import { nameOf } from '../model';
 import { platform } from '../platform';
 import { type FundConfig, store, type Theme } from '../store';
-import {
-  field,
-  fieldGroup,
-  group,
-  row,
-  type Segment,
-  section,
-  segmented,
-  switchRow,
-  toggle,
-} from '../ui/components';
+import { group, row, type Segment, section, segmented, switchRow } from '../ui/components';
 import { date, fundName, number, price } from '../ui/format';
 import { el, esc, html, raw } from '../ui/html';
 import { toast } from '../ui/toast';
