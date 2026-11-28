@@ -3,6 +3,7 @@
 import { list, t } from '../i18n';
 import { addMonths, monthKey } from '../lib/dates';
 import {
+  bandWidth,
   type ClassWeight,
   currencyTransfer,
   etfFee,
@@ -21,18 +22,7 @@ import {
 } from '../lib/plan';
 import { type Model, nameOf } from '../model';
 import { store } from '../store';
-import {
-  axisTooltip,
-  type Chart,
-  chart,
-  colors,
-  legend,
-  MS_DAY,
-  percentAxis,
-  timeAxis,
-  updateChart,
-  valueAxis,
-} from '../ui/charts';
+import { type Chart, chart, colors, legend, MS_DAY, timeAxis, updateChart, valueAxis } from '../ui/charts';
 import { chip, section } from '../ui/components';
 import {
   fundName,
@@ -398,99 +388,34 @@ function computeAndPaint(root: HTMLElement, m: Model, ctx: ViewContext, o: Order
   if (foot.length) root.append(el(html`<div class="footnotes">${foot.map((p) => html`<p>${p}</p>`)}</div>`));
 
   /* ---------- weights ---------- */
-  const c = colors();
-  const groups = new Map<string, { group: string; weight: number; target: number }>();
-  for (const x of rows) {
-    const label = x.group === OUTSIDE_PLAN ? t('plan.outside') : x.group || t('plan.noGroup');
-    const g = groups.get(label) ?? { group: label, weight: 0, target: 0 };
-    g.weight += x.weight;
-    g.target += x.target;
-    groups.set(label, g);
-  }
-  const groupRows = [...groups.values()].map((g) => ({ ...g, deviation: g.weight - g.target }));
-  const box = el(html`
-    <div class="two-cols weights">
-      <div>${section(t('plan.weights.title'))}<div class="chart g-weights"></div></div>
-      <div>${section(t('plan.groups.title'))}<div class="t-groups"></div></div>
-    </div>`);
-  root.append(box);
-  chart(
-    box.querySelector<HTMLElement>('.g-weights')!,
-    {
-      legend: legend(),
-      grid: { left: 4, right: 16, top: 30, bottom: 4, containLabel: true },
-      tooltip: axisTooltip((v) => percent(v)),
-      xAxis: percentAxis(0),
-      yAxis: {
-        type: 'category',
-        inverse: true,
-        data: rows.map((x) => className(x.name)),
-        axisTick: { show: false },
-        axisLine: { show: false },
-        axisLabel: { color: c.text2 },
-      },
-      series: [
-        {
-          name: t('plan.col.target'),
-          type: 'bar',
-          data: rows.map((x) => x.target),
-          itemStyle: { color: c.neutral, opacity: 0.45, borderRadius: 2 },
-          barGap: '10%',
-        },
-        {
-          name: t('plan.current'),
-          type: 'bar',
-          data: rows.map((x) => ({
-            value: x.weight,
-            itemStyle: { color: x.outOfBand ? c.down : c.accent, borderRadius: 2 },
-          })),
-          itemStyle: { color: c.accent },
-        },
-      ],
-    },
-    70 + 40 * rows.length,
-  );
-  box.querySelector('.t-groups')!.append(
-    table(
-      [
-        { key: 'group', title: t('plan.col.group') },
-        { key: 'weight', title: t('plan.current'), num: true, fmt: (v) => percent(v as number) },
-        { key: 'target', title: t('plan.col.target'), num: true, fmt: (v) => percent(v as number) },
-        {
-          key: 'deviation',
-          title: t('plan.col.deviation'),
-          num: true,
-          fmt: (v) => pp(v as number),
-          cellClass: (r) => (Math.abs(r.deviation) > o.absoluteBand ? 'down' : ''),
-        },
-      ],
-      groupRows,
-    ),
-  );
+  root.append(weightsBlock(rows, o));
 
   /* ---------- rebalancing ---------- */
   const out = rows.filter((x) => x.outOfBand && !x.etf);
   const etfOut = rows.filter((x) => x.outOfBand && x.etf).map((x) => className(x.name));
-  const bands = t('plan.bands', {
-    abs: number(o.absoluteBand * 100, 0),
-    rel: number(o.relativeBand * 100, 0),
-  });
   const moves = transfers(rows);
-  let text = moves.length
-    ? t('plan.rebalance.transfers', { bands })
+  const lead = moves.length
+    ? t('plan.rebalance.transfers')
     : !out.length && !etfOut.length
-      ? t('plan.rebalance.inBand', { bands })
+      ? t('plan.rebalance.inBand')
       : !out.length
-        ? t('plan.rebalance.fundsInBand', { bands })
-        : t('plan.rebalance.noDonor', { bands });
-  if (etfOut.length) text += t('plan.rebalance.etf', { count: etfOut.length, classes: list(etfOut) });
+        ? t('plan.rebalance.fundsInBand')
+        : t('plan.rebalance.noDonor');
+  const rbNotes: string[] = [];
+  if (etfOut.length) rbNotes.push(t('plan.rebalance.etf', { count: etfOut.length, classes: list(etfOut) }));
   if (rows.some((x) => x.outOfBand) && rest > 0) {
     const months = monthsToBand(rows, rest, minimum, 120, o);
-    text += months
-      ? t('plan.rebalance.months', { amount: money0(rest), count: months })
-      : t('plan.rebalance.never', { amount: money0(rest) });
+    rbNotes.push(
+      months
+        ? t('plan.rebalance.months', { amount: money0(rest), count: months })
+        : t('plan.rebalance.never', { amount: money0(rest) }),
+    );
   }
-  const rb = el(html`<div class="sub-block">${section(t('plan.rebalance.title'), text)}</div>`);
+  const rb = el(html`
+    <div class="sub-block">
+      ${section(t('plan.rebalance.title'), lead)}
+      ${rbNotes.length ? html`<ul class="rb-notes">${rbNotes.map((n) => html`<li>${n.trim()}</li>`)}</ul>` : ''}
+    </div>`);
   root.append(rb);
   if (moves.length) {
     rb.append(
@@ -498,12 +423,80 @@ function computeAndPaint(root: HTMLElement, m: Model, ctx: ViewContext, o: Order
         [
           { key: 'from', title: t('plan.col.from'), fmt: (v) => className(v as string) },
           { key: 'to', title: t('plan.col.to'), fmt: (v) => className(v as string) },
-          { key: 'amount', title: t('col.amount'), num: true, fmt: (v) => money0(v as number) },
+          {
+            key: 'amount',
+            title: t('col.amount'),
+            num: true,
+            fmt: (v) => html`<b>${money0(v as number)}</b>`,
+          },
         ],
         moves,
       ),
     );
   }
+  rb.append(
+    el(
+      html`<p class="note band-note">${t('plan.rebalance.criteria', {
+        abs: number(o.absoluteBand * 100, 0),
+        rel: number(o.relativeBand * 100, 0),
+      })} <a class="link" href="#settings/orders">${t('plan.rebalance.change')}</a></p>`,
+    ),
+  );
+}
+
+/** One row per class: a bar with the allowed band shaded and the target marked, the figures and
+ *  what is missing or over. Classes go under their group when the plan uses groups. */
+function weightsBlock(rows: readonly ClassWeight[], o: Orders): HTMLElement {
+  const top = Math.max(...rows.map((x) => Math.max(x.weight, x.target + bandWidth(x.target, o))), 0.01);
+  const scale = top * 1.05;
+  const pos = (v: number) => (Math.min(Math.max(v, 0), scale) / scale) * 100;
+  const status = (x: ClassWeight) =>
+    x.outOfBand
+      ? html`<span class="w-status bad">${t(x.toTarget > 0 ? 'plan.weights.under' : 'plan.weights.over', { amount: money0(Math.abs(x.toTarget)) })}</span>`
+      : html`<span class="w-status">${t('plan.weights.inBand')}</span>`;
+  const row = (x: ClassWeight) => {
+    const w = bandWidth(x.target, o);
+    const from = pos(x.target - w);
+    const name = className(x.name);
+    return html`
+      <div class="w-row${x.outOfBand ? ' out' : ''}">
+        <span class="w-name" title="${name}">${name}</span>
+        <span class="w-track">
+          <i class="w-band" style="left:${from}%;width:${pos(x.target + w) - from}%"></i>
+          <i class="w-fill" style="width:${pos(x.weight)}%"></i>
+          ${x.target > 0 ? html`<i class="w-target" style="left:${pos(x.target)}%"></i>` : ''}
+        </span>
+        <span class="w-now">${percent(x.weight)}</span>
+        <span class="w-of">${t('plan.weights.of', { target: percent(x.target) })}</span>
+        <span class="w-dev">${pp(x.deviation)}</span>
+        ${status(x)}
+      </div>`;
+  };
+  const grouped = rows.some((x) => x.group && x.group !== OUTSIDE_PLAN);
+  const groups = new Map<string, ClassWeight[]>();
+  for (const x of rows) {
+    const label = x.group === OUTSIDE_PLAN ? t('plan.outside') : x.group || t('plan.noGroup');
+    groups.set(label, [...(groups.get(label) ?? []), x]);
+  }
+  const body = grouped
+    ? [...groups].map(([label, xs]) => {
+        const weight = xs.reduce((a, x) => a + x.weight, 0);
+        const target = xs.reduce((a, x) => a + x.target, 0);
+        return html`
+          <div class="w-group">
+            <span class="w-name">${label}</span><span></span>
+            <span class="w-now">${percent(weight)}</span>
+            <span class="w-of">${t('plan.weights.of', { target: percent(target) })}</span>
+            <span class="w-dev">${pp(weight - target)}</span><span></span>
+          </div>
+          ${xs.map(row)}`;
+      })
+    : rows.map(row);
+  return el(html`
+    <div class="sub-block weights">
+      ${section(t('plan.weights.title'), t('plan.weights.legend'))}
+      <div class="w-list${grouped ? ' grouped' : ''}">${body}</div>
+    </div>`);
 }
 
 /* ---------- projection ---------- */

@@ -158,6 +158,12 @@ test('the plan editor saves a valid plan', async ({ page }) => {
   await expect(page.getByText('Plan guardado.')).toBeVisible();
   await page.goto('/#plan');
   await expect(page.getByRole('heading', { name: 'Qué comprar este mes' })).toBeVisible();
+  // Weight against target: one row per class with its target and status.
+  await expect(page.getByRole('heading', { name: 'Cómo vas frente al plan' })).toBeVisible();
+  const first = page.locator('.w-row').first();
+  await expect(first.locator('.w-of')).toContainText(/^de /);
+  await expect(first.locator('.w-status')).toHaveText(/En banda|Faltan|Sobran/);
+  await expect(page.getByText(/Una clase está fuera de banda si/)).toBeVisible();
 });
 
 test('backup downloads a JSON file with the operations', async ({ page }) => {

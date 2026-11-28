@@ -78,6 +78,11 @@ describe('commands', () => {
     expect(matches('mod+h', ev)).toBe(false);
     expect(keysLabel('mod+shift+h', 'Mayús')).toBe('Ctrl+Mayús+H');
   });
+
+  it('ignores keydown events without a key (autocomplete picks)', () => {
+    const ev = { ctrlKey: false, metaKey: false, shiftKey: false, altKey: false } as unknown as KeyboardEvent;
+    expect(matches('mod+h', ev)).toBe(false);
+  });
 });
 
 describe('table', () => {

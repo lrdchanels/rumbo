@@ -15,6 +15,7 @@ import {
 import { irr } from '../src/lib/irr';
 import { type Movement, normalise } from '../src/lib/movements';
 import {
+  bandWidth,
   type CurrencyRule,
   currencyTransfer,
   DEFAULT_CURRENCY,
@@ -34,6 +35,7 @@ import {
   validatePlan,
   weightsByClass,
   wholeEuros,
+  withBands,
 } from '../src/lib/plan';
 import {
   benchmark,
@@ -375,6 +377,35 @@ const cfg = (
 });
 
 describe('Plan', () => {
+  it('band width follows the same rule as withBands', () => {
+    near(bandWidth(0.5), 0.05);
+    near(bandWidth(0.1), 0.025);
+    near(bandWidth(0), 0.05);
+    // Weights just inside and just outside the band agree with outOfBand.
+    for (const target of [0.5, 0.1, 0.04]) {
+      const w = bandWidth(target);
+      for (const [d, out] of [
+        [0.9 * w, false],
+        [1.1 * w, true],
+        [-0.9 * w, false],
+        [-1.1 * w, true],
+      ] as const) {
+        const [c] = withBands([
+          { group: '', name: 'a', target, etf: false, isins: [], currency: null, value: target + d },
+          {
+            group: '',
+            name: 'b',
+            target: 1 - target,
+            etf: false,
+            isins: [],
+            currency: null,
+            value: 1 - target - d,
+          },
+        ]);
+        expect(c!.outOfBand).toBe(out);
+      }
+    }
+  });
   it('weights per class: adds ISINs and separates what is outside the plan', () => {
     const c = weightsByClass(pos({ G1: 300, G2: 300, V: 300, X: 100 }), target());
     const of = (k: string) => c.find((x) => x.name === k)!;

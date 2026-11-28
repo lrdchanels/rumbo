@@ -150,6 +150,11 @@ export interface ClassWeight extends ClassValue {
   toTarget: number;
 }
 
+/** Half-width of the allowed band around a target (fractions): the stricter of the absolute and the
+ *  relative band; only the absolute one when the target is 0. Same rule as `withBands`. */
+export const bandWidth = (target: number, orders: Orders = ORDERS): number =>
+  target > 0 ? Math.min(orders.absoluteBand, orders.relativeBand * target) : orders.absoluteBand;
+
 /** Adds weight, deviation, whether it is out of band and what is missing (or over) to the target. */
 export function withBands(classes: readonly ClassValue[], orders: Orders = ORDERS): ClassWeight[] {
   const total = classes.reduce((s, c) => s + c.value, 0);
