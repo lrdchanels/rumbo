@@ -183,7 +183,7 @@ function paintHeader() {
   const fig = (label: string, value: string, extra: Raw | string, note: string) => html`
     <div class="kpi"><span class="label">${label}</span><b>${value}</b><span class="extra">${extra}</span><small>${note}</small></div>`;
   box.innerHTML = String(html`
-    <div class="lead">
+    <div class="head-value">
       <span class="label">${t('header.value')}</span>
       <div class="value">${money(m.currentValue)}</div>
       <div class="session">${chip(moneySigned(m.dayChange, 2), m.dayChange)}<span>${t('header.session', { date: dateShort(m.sessionDay) })}</span></div>
@@ -292,7 +292,8 @@ function paintView({ animate = true } = {}) {
   const scroll = main.scrollTop;
   clearCharts();
   animateCharts(animate);
-  root.replaceChildren();
+  // Views with portfolio data open under the header's figures; the rest get their title.
+  root.replaceChildren(...(view.data ? [] : [el(html`<h1 class="view-title">${t(view.title)}</h1>`)]));
   root.className = `view view-${view.id}`;
   if (view.data && !app.model) {
     if (app.loading) loadingScreen(root);

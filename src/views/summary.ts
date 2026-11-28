@@ -6,7 +6,7 @@ import { day, yearOf } from '../lib/dates';
 import { OUTSIDE_PLAN } from '../lib/plan';
 import { contribution, periodReturns } from '../lib/series';
 import type { Model } from '../model';
-import { type ChartOption, chart, colors, mix, textOn, valueAxis } from '../ui/charts';
+import { type ChartOption, chart, colors, mix, underWhite, valueAxis } from '../ui/charts';
 import { section, segmented } from '../ui/components';
 import { fundName, money0, moneyCompact, moneySigned, percentSigned } from '../ui/format';
 import { el, esc, html } from '../ui/html';
@@ -114,13 +114,13 @@ export const summary: View = {
           value,
           ret: r,
           children: ps.map((p) => {
-            const colour = returnColour(ret.get(p.isin), cap, c);
+            const colour = underWhite(returnColour(ret.get(p.isin), cap, c));
             return {
               name: fundName(p.name),
               value: p.value,
               ret: ret.get(p.isin),
               itemStyle: { color: colour },
-              label: { color: textOn(colour) },
+              label: { color: '#fff' },
             };
           }),
         };
