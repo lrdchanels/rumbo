@@ -35,6 +35,8 @@ export function matches(
   keys: string,
   ev: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>,
 ): boolean {
+  // Chrome fires a keydown without `key` when an autocomplete or datalist suggestion is picked.
+  if (typeof ev.key !== 'string') return false;
   const parts = keys.toLowerCase().split('+');
   const key = parts.pop();
   const want = new Set(parts);
