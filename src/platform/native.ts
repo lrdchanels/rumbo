@@ -58,6 +58,7 @@ export const native: Platform = {
     if (granted) n.sendNotification({ title, body });
     return granted;
   },
+  syntheticQuotes: false,
   quotes: {
     history(ticker, from) {
       return invoke('yahoo_history', { ticker, from: Math.floor(from) });
