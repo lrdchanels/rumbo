@@ -1,6 +1,6 @@
 [package]
 name = "rumbo"
-version = "0.3.0"
+version = "0.3.1"
 description = "Tu cartera de fondos, clara: rentabilidad, plan de aportación y fiscalidad. Compatible con los extractos de MyInvestor."
 license = "MIT"
 authors = ["lrdchanels"]
