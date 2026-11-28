@@ -12,7 +12,17 @@ import { DEAD_DAYS } from '../lib/prices';
 import { nameOf } from '../model';
 import { platform } from '../platform';
 import { type FundConfig, store, type Theme } from '../store';
-import { field, fieldGroup, section, segmented, toggle } from '../ui/components';
+import {
+  field,
+  fieldGroup,
+  group,
+  row,
+  type Segment,
+  section,
+  segmented,
+  switchRow,
+  toggle,
+} from '../ui/components';
 import { date, fundName, number, price } from '../ui/format';
 import { el, esc, html, raw } from '../ui/html';
 import { toast } from '../ui/toast';
@@ -483,26 +493,39 @@ function ordersSection(root: HTMLElement, ctx: ViewContext) {
 
 function general(root: HTMLElement, ctx: ViewContext) {
   const p = store.config.value.preferences;
-  const themes: { value: Theme; text: string }[] = [
-    { value: 'system', text: t('theme.system') },
-    { value: 'light', text: t('theme.light') },
-    { value: 'dark', text: t('theme.dark') },
+  const themes: Segment<Theme>[] = [
+    { value: 'system', text: t('settings.theme.system'), label: t('theme.system') },
+    { value: 'light', text: t('settings.theme.light'), label: t('theme.light') },
+    { value: 'dark', text: t('settings.theme.dark'), label: t('theme.dark') },
   ];
   const locales: LocalePreference[] = ['system', ...LOCALES];
+  const shortcut = keysLabel('mod+shift+space', t('keys.shift'));
   root.innerHTML = String(html`
     ${section(t('settings.general'), t('settings.general.sub'))}
-    <div class="fields column">
-      ${fieldGroup(t('settings.theme'), segmented('theme', themes, p.theme))}
-      ${field(
+    ${group([
+      row(t('settings.theme'), '', segmented('theme', themes, p.theme)),
+      row(
         t('settings.language'),
-        html`<select name="locale">${locales.map(
+        '',
+        html`<select name="locale" aria-label="${t('settings.language')}">${locales.map(
           (l) =>
             html`<option value="${l}" ${l === p.locale ? raw('selected') : ''}>${l === 'system' ? t('locale.system') : LOCALE_NAMES[l]}</option>`,
         )}</select>`,
-      )}
-      ${platform.isApp ? toggle('updates', t('settings.updates'), p.updates) : ''}
-      ${platform.isApp ? toggle('globalShortcut', t('settings.shortcut', { shortcut: keysLabel('mod+shift+space', t('keys.shift')) }), p.globalShortcut, t('settings.shortcut.hint')) : ''}
-    </div>`);
+      ),
+    ])}
+    ${
+      platform.isApp
+        ? group([
+            switchRow('updates', t('settings.updates'), p.updates),
+            switchRow(
+              'globalShortcut',
+              t('settings.shortcut', { shortcut }),
+              p.globalShortcut,
+              t('settings.shortcut.hint'),
+            ),
+          ])
+        : ''
+    }`);
 
   root.querySelector('[data-seg="theme"]')?.addEventListener('click', (ev) => {
     const b = (ev.target as Element).closest<HTMLElement>('[data-value]');
@@ -532,55 +555,62 @@ function dataSection(root: HTMLElement) {
   root.innerHTML = String(html`
     ${section(t('settings.data'), `${summary} ${t('settings.data.sub')}`)}
     ${store.demo ? html`<p class="warning">${t('settings.data.demo')}</p>` : ''}
-    <div class="cards">
-      <div class="card">
-        <h3>${t('import.title')}</h3>
-        <p>${t('settings.data.import.text')}</p>
-        <div class="buttons"><button class="btn primary" data-action="statements.import">${t('import.title')}</button></div>
-      </div>
-      <div class="card">
-        <h3>${t('settings.data.backup.title')}</h3>
-        <p>${t('settings.data.backup.text')}</p>
-        <div class="buttons">
-          <button class="btn" data-action="backup.export">${t('settings.data.backup.export')}</button>
-          <button class="btn" data-action="backup.restore">${t('settings.data.backup.restore')}</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3>${t('settings.data.folder.title')}</h3>
-        <p>${t('settings.data.folder.text')}</p>
-        <div class="buttons">
-          <button class="btn" data-action="folder.data">${t('settings.data.folder.open')}</button>
-          <button class="btn" data-action="folder.logs">${t('settings.data.logs.open')}</button>
-        </div>
-      </div>
-      <div class="card">
-        <h3>${t('settings.data.reset.title')}</h3>
-        <p>${t('settings.data.reset.text')}</p>
-        <div class="buttons"><button class="btn danger" data-action="data.reset">${t('reset.action')}</button></div>
-      </div>
-    </div>`);
+    ${group([
+      row(
+        t('import.title'),
+        t('settings.data.import.text'),
+        html`<button class="btn primary" data-action="statements.import">${t('import.title')}</button>`,
+      ),
+      row(
+        t('settings.data.backup.title'),
+        t('settings.data.backup.text'),
+        html`<button class="btn" data-action="backup.export">${t('settings.data.backup.export')}</button>
+          <button class="btn" data-action="backup.restore">${t('settings.data.backup.restore')}</button>`,
+      ),
+      row(
+        t('settings.data.folder.title'),
+        t('settings.data.folder.text'),
+        html`<button class="btn" data-action="folder.data">${t('settings.data.folder.open')}</button>
+          <button class="btn" data-action="folder.logs">${t('settings.data.logs.open')}</button>`,
+      ),
+    ])}
+    ${group([
+      row(
+        t('settings.data.reset.title'),
+        t('settings.data.reset.text'),
+        html`<button class="btn danger" data-action="data.reset">${t('reset.action')}</button>`,
+        true,
+      ),
+    ])}`);
 }
 
 /* ---------- about ---------- */
 
 function about(root: HTMLElement) {
   root.innerHTML = String(html`
-    ${section(APP.name, t('settings.about.sub'))}
-    <p class="version" data-testid="version">…</p>
-    ${platform.isApp ? '' : html`<p class="note">${t('settings.about.browser')}</p>`}
-    <div class="cards">
-      <div class="card">
-        <h3>${t('settings.about.privacy.title')}</h3>
-        <p>${t('settings.about.privacy.text', { shortcut: keysLabel('mod+shift+h', t('keys.shift')) })}</p>
-      </div>
-      <div class="card">
-        <h3>${t('settings.about.code.title')}</h3>
-        <p>${t('settings.about.code.text')}</p>
-        ${APP.repo ? html`<div class="buttons"><button class="btn" data-action="help.repo">${t('settings.about.code.open')}</button><button class="btn" data-action="help.report">${t('error.report')}</button></div>` : ''}
-      </div>
-    </div>
-    ${platform.isApp ? html`<div class="buttons spaced"><button class="btn" data-action="updates.check">${t('settings.about.check')}</button></div>` : ''}`);
+    ${section(t('settings.about'), t('settings.about.sub'))}
+    ${group([
+      row(
+        APP.name,
+        html`<span class="version selectable" data-testid="version">…</span>`,
+        platform.isApp
+          ? html`<button class="btn" data-action="updates.check">${t('settings.about.check')}</button>`
+          : '',
+      ),
+      row(
+        t('settings.about.privacy.title'),
+        t('settings.about.privacy.text', { shortcut: keysLabel('mod+shift+h', t('keys.shift')) }),
+      ),
+      row(
+        t('settings.about.code.title'),
+        t('settings.about.code.text'),
+        APP.repo
+          ? html`<button class="btn" data-action="help.repo">${t('settings.about.code.open')}</button>
+              <button class="btn" data-action="help.report">${t('error.report')}</button>`
+          : '',
+      ),
+    ])}
+    ${platform.isApp ? '' : html`<p class="note">${t('settings.about.browser')}</p>`}`);
   void platform.version().then((v) => {
     const n = root.querySelector('.version');
     if (n) n.textContent = t('settings.about.version', { version: v });

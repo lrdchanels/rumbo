@@ -60,7 +60,7 @@ test('the sample portfolio paints every view without errors and is never saved',
 
   // Private mode hides money in the header.
   await page.getByRole('button', { name: 'Ocultar importes' }).click();
-  await expect(page.locator('.lead .value')).toContainText('••••');
+  await expect(page.locator('.head-value .value')).toContainText('••••');
 
   for (const route of ['#settings/plan', '#settings/funds', '#settings/orders', '#settings/data', '#nope']) {
     await page.goto(`/${route}`);

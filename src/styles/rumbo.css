@@ -1,17 +1,26 @@
 /* Rumbo's own pieces: the header with the portfolio's figures, warnings, the welcome screen,
    the views (fund sheet, heat map, plan) and the plan and funds editors in Settings.
-   A navigation chart: navy ink on cold paper, one blue for the portfolio, grey for the
-   benchmark and green/red only for gaining and losing. Colours come from tokens.css. */
+   Same quiet look as the base styles: one blue for the portfolio, grey for the benchmark and
+   green/red only for gaining and losing. Colours come from tokens.css. */
 
 /* ---------- shell ---------- */
+
+/* Rumbo's header and tables need more room than the base 920px. */
+main > * {
+  max-width: 1180px;
+}
+.header:not([hidden]) ~ .view {
+  padding-top: 4px;
+}
 
 .app.no-data .nav,
 .app.no-data .needs-data {
   opacity: 0.35;
   pointer-events: none;
 }
-.band-demo {
-  background: var(--surface-2);
+.band .band-demo {
+  border-color: var(--line);
+  background: var(--surface);
   color: var(--text-2);
 }
 .warnings:not(:empty) {
@@ -21,16 +30,15 @@
   margin-bottom: 24px;
 }
 .warning {
-  padding: 9px 13px;
+  padding: 8px 12px;
   border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--warn) 35%, var(--line));
   background: var(--warn-bg);
   color: var(--text);
-  font-size: 13px;
-  border-left: 3px solid var(--warn);
 }
 .warning.error {
-  border-left-color: var(--down);
-  background: color-mix(in srgb, var(--down) 9%, var(--surface));
+  border-color: color-mix(in srgb, var(--down) 35%, var(--line));
+  background: color-mix(in srgb, var(--down) 7%, var(--surface));
 }
 .warning + .warning {
   margin-top: 8px;
@@ -60,14 +68,14 @@ a.link {
   color: var(--text-3);
   margin-bottom: 2px;
 }
-.lead .value {
+.head-value .value {
   font-size: 44px;
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.05;
   white-space: nowrap;
 }
-.lead .session {
+.head-value .session {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -81,7 +89,7 @@ a.link {
 }
 .kpi {
   padding: 2px 0 2px 18px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--line);
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -111,7 +119,7 @@ a.link {
   gap: 6px 22px;
   margin-top: 22px;
   padding-top: 12px;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--line);
   font-size: 12.5px;
   color: var(--text-3);
 }
@@ -231,7 +239,7 @@ a.btn {
 }
 .fig {
   padding: 2px 16px;
-  border-left: 1px solid var(--border);
+  border-left: 1px solid var(--line);
   display: grid;
   gap: 2px;
   align-content: start;
@@ -432,10 +440,11 @@ a.btn {
   gap: 10px;
 }
 .class {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-group);
   background: var(--surface);
-  padding: 12px 14px;
+  padding: 12px 96px 12px 14px;
 }
 .class-row {
   display: flex;
@@ -451,19 +460,21 @@ a.btn {
 }
 .mini input,
 .mini select {
-  padding: 6px 8px;
+  padding: 0 8px;
   font-size: 13px;
   width: 120px;
 }
 .mini.wide input,
 .mini.wide select {
-  width: 190px;
+  width: 160px;
 }
 .mini.short input {
   width: 88px;
 }
 .class-buttons {
-  margin-left: auto;
+  position: absolute;
+  top: 10px;
+  right: 10px;
   display: flex;
   gap: 2px;
 }
@@ -480,7 +491,7 @@ a.btn {
   gap: 7px;
   padding: 3px 4px 3px 10px;
   border-radius: 999px;
-  background: var(--surface-2);
+  background: var(--fill-strong);
   font-size: 12.5px;
 }
 .isin-chip em {
@@ -502,18 +513,19 @@ a.btn {
   border-radius: 50%;
 }
 .isin-chip button:hover {
-  background: var(--border);
+  background: var(--fill-strong);
   color: var(--text);
 }
 .new-isin {
-  padding: 4px 10px;
+  height: 26px;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 12.5px;
 }
 .class-currency {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px dashed var(--border);
+  border-top: 1px dashed var(--line);
 }
 .class-currency p {
   font-size: 12.5px;
@@ -622,7 +634,7 @@ tr.candidates td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: 16px;
   }
-  .lead .value {
+  .head-value .value {
     font-size: 36px;
   }
   .figs,
