@@ -138,8 +138,10 @@ npm run check         # tipos, lint, i18n, build, tests (unitarios, E2E y de Rus
 npm run tauri build   # instaladores en src-tauri/target/release/bundle
 ```
 
-Para publicar una versión: `npm run release -- 0.3.0` y `git push --follow-tags`. La acción de
-GitHub compila los instaladores, los firma para el actualizador y deja un borrador de release.
+Para publicar una versión: `npm run release -- 0.3.1` abre un PR con la versión que se fusiona
+solo cuando pasa la CI (`main` está protegida); después, `npm run release -- 0.3.1 --tag` crea y
+sube el tag. La acción de GitHub compila los instaladores, los firma para el actualizador y deja
+un borrador de release.
 Necesita el secret `TAURI_SIGNING_PRIVATE_KEY` con la clave privada cuya pública está en
 `src-tauri/tauri.conf.json` (ver [docs/release.md](docs/release.md)).
 
