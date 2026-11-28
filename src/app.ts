@@ -243,6 +243,9 @@ function paintBand() {
       html`<div class="band-demo">${t('demo.band')} <button class="link" data-action="demo.leave">${t('demo.leave')}</button></div>`,
     );
   }
+  if (platform.syntheticQuotes && !store.demo && store.movements.value.movements.length) {
+    parts.push(html`<div class="band-demo band-browser">${t('browser.band')}</div>`);
+  }
   if (app.update) {
     parts.push(
       html`<div class="band-update">${t('update.available', { app: APP.name, version: app.update.version })} <button class="link" data-action="updates.install">${t('update.install')}</button></div>`,

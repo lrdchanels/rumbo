@@ -84,6 +84,8 @@ export interface Platform {
    *  AppError with kind 'offline' or 'rate_limited'; an unknown ticker resolves to null. In the
    *  browser, made-up series (lib/synthetic.ts). */
   readonly quotes: QuoteSource;
+  /** The quotes above are made up (browser build): figures of a real portfolio are not real. */
+  readonly syntheticQuotes: boolean;
   log(level: LogLevel, message: string): void;
 
   /* app */

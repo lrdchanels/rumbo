@@ -72,6 +72,7 @@ export const browser: Platform = {
     if (granted) new Notification(title, { body });
     return granted;
   },
+  syntheticQuotes: true,
   quotes: {
     async history(ticker, from) {
       const s = syntheticSeries(ticker, from, today());

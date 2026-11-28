@@ -189,6 +189,8 @@ export const es = {
 
   'demo.band': 'Estás viendo una cartera de ejemplo con datos inventados.',
   'demo.leave': 'Salir del ejemplo',
+  'browser.band':
+    'Estás en la versión de navegador: las cotizaciones son inventadas y las cifras no son reales. Abre la app de escritorio para ver tu cartera.',
   'demo.fund.world': 'Indexado Mundial (ejemplo)',
   'demo.fund.emerging': 'Indexado Emergentes (ejemplo)',
   'demo.fund.small': 'Indexado Small Caps (ejemplo)',

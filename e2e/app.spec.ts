@@ -42,6 +42,7 @@ test('the sample portfolio paints every view without errors and is never saved',
   await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
   await expect(page.getByText('Valor de tu cartera')).toBeVisible();
   await expect(page.getByText('Estás viendo una cartera de ejemplo')).toBeVisible();
+  await expect(page.getByText('las cotizaciones son inventadas')).toHaveCount(0);
 
   const views = [
     ['Resumen', 'Tu cartera'],
@@ -75,6 +76,8 @@ test('imports a statement, adds only what is new and keeps it after a reload', a
   await importStatement(page);
   await expect(page.getByText('2 operaciones nuevas guardadas; 2 operaciones en total.')).toBeVisible();
   await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+  // In the browser the quotes are made up: a real portfolio must say so.
+  await expect(page.getByText('las cotizaciones son inventadas')).toBeVisible();
 
   await importStatement(page);
   await expect(page.getByText('El extracto no trae nada nuevo')).toBeVisible();

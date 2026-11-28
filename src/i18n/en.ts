@@ -184,6 +184,8 @@ export const en: Messages = {
 
   'demo.band': 'You are looking at a sample portfolio with made-up data.',
   'demo.leave': 'Leave the sample',
+  'browser.band':
+    'This is the browser version: quotes are made up and the figures are not real. Open the desktop app to see your portfolio.',
   'demo.fund.world': 'World Index (sample)',
   'demo.fund.emerging': 'Emerging Markets Index (sample)',
   'demo.fund.small': 'Small Caps Index (sample)',
