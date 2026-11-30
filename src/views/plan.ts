@@ -505,7 +505,7 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
   const last12 = m.closedMonths.slice(-12);
   const mean12 = last12.length ? Math.max(last12.reduce((a, x) => a + x, 0) / last12.length, 0) : 0;
   s.projContribution ??= Math.round(mean12 / 10) * 10;
-  s.projReturn ??= 6;
+  s.projReturn ??= 10;
   s.projYears ??= 15;
   s.projGoal ??= 0;
 

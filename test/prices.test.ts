@@ -12,7 +12,15 @@ import {
   onCalendar,
   type QuoteSource,
 } from '../src/lib/prices';
-import { index, monthlyReturns, monthlyTable, rebase, yearlyReturns } from '../src/lib/series';
+import {
+  drawdown,
+  drawdownStats,
+  index,
+  monthlyReturns,
+  monthlyTable,
+  rebase,
+  yearlyReturns,
+} from '../src/lib/series';
 
 const today = day('2025-01-10');
 const series = (from: string, values: number[]): DaySeries => ({
@@ -232,5 +240,23 @@ describe('Inversis HTML statement', () => {
       ['2025-06-10', -4, -40, true],
     ]);
     expect(prices).toHaveLength(2);
+  });
+});
+
+describe('drawdown stats', () => {
+  it('finds the worst fall, its peak and its recovery', () => {
+    const dd = drawdown([100, 110, 99, 88, 95, 110, 120, 114]);
+    const st = drawdownStats(dd);
+    expect(st.worst).toBeCloseTo(-0.2, 10);
+    expect(st.worstAt).toBe(3);
+    expect(st.peakAt).toBe(1);
+    expect(st.recoveredAt).toBe(5);
+    expect(st.underSince).toBe(6);
+  });
+
+  it('reports no recovery and no time under water when there is none', () => {
+    expect(drawdownStats(drawdown([100, 90, 80, 85])).recoveredAt).toBeNull();
+    expect(drawdownStats(drawdown([100, 90, 80, 85])).underSince).toBe(0);
+    expect(drawdownStats(drawdown([100, 101, 102])).underSince).toBeNull();
   });
 });

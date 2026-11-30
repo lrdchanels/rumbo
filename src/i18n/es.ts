@@ -396,20 +396,28 @@ export const es = {
   'evo.bench.readingBelow':
     '{bench} con tus mismas aportaciones, base 100 {since}. Vas {points} puntos por debajo.',
   'evo.bench.none': 'Sin datos del benchmark. Elige otro en Ajustes → Órdenes y benchmark.',
-  'evo.dd': 'Caída',
   'evo.dd.reading':
     'Distancia al máximo anterior, sin contar aportaciones ni reembolsos. La peor fue {pct} el {date}.',
   'evo.dd.readingPeriod':
     'Distancia al máximo anterior, sin contar aportaciones ni reembolsos. La peor del periodo fue {pct} el {date}.',
+  'evo.dd.recovered': {
+    one: ' Tardó {count} mes en recuperarse.',
+    other: ' Tardó {count} meses en recuperarse.',
+  },
+  'evo.dd.notRecovered': ' Aún no se ha recuperado.',
+  'evo.dd.under': {
+    one: ' Hoy está a {pct} del máximo, desde hace {count} día.',
+    other: ' Hoy está a {pct} del máximo, desde hace {count} días.',
+  },
   'evo.return.title': 'Rentabilidad',
   'evo.return.subPct': 'Ponderada por tiempo: no depende de cuánto ni cuándo has aportado.',
   'evo.return.subEuros':
     'Lo que ha ganado o perdido la cartera, sin contar lo que aportas. El benchmark, con tus mismas aportaciones.',
   'evo.monthByMonth': 'Mes a mes',
-  'evo.perYear': 'Por año',
+  'evo.heat.dif': 'Dif.',
   'evo.heat.year': 'Año',
   'evo.heat.vs': ', {dif} frente a {bench}',
-  'evo.heat.note': '* Mes en curso. Pasa el ratón por una celda para compararla con {bench}.',
+  'evo.heat.note': '* Mes en curso. Pasa el ratón por un mes para compararlo con {bench}.',
   'evo.snow.title': 'Bola de nieve',
   'evo.snow.none': 'Aún no hay ningún mes cerrado para comparar.',
   'evo.snow.generated': {
