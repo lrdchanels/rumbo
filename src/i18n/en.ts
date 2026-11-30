@@ -394,20 +394,28 @@ export const en: Messages = {
   'evo.bench.readingBelow':
     '{bench} with your same contributions, base 100 {since}. You are {points} points below.',
   'evo.bench.none': 'No benchmark data. Choose another one in Settings → Orders and benchmark.',
-  'evo.dd': 'Drawdown',
   'evo.dd.reading':
     'Distance to the previous high, not counting contributions or withdrawals. The worst was {pct} on {date}.',
   'evo.dd.readingPeriod':
     'Distance to the previous high, not counting contributions or withdrawals. The worst in the period was {pct} on {date}.',
+  'evo.dd.recovered': {
+    one: ' It took {count} month to recover.',
+    other: ' It took {count} months to recover.',
+  },
+  'evo.dd.notRecovered': ' It has not recovered yet.',
+  'evo.dd.under': {
+    one: ' Today it is {pct} from the high, for {count} day.',
+    other: ' Today it is {pct} from the high, for {count} days.',
+  },
   'evo.return.title': 'Return',
   'evo.return.subPct': 'Time-weighted: it does not depend on how much or when you contributed.',
   'evo.return.subEuros':
     'What the portfolio gained or lost, not counting your contributions. The benchmark, with your same contributions.',
   'evo.monthByMonth': 'Month by month',
-  'evo.perYear': 'Per year',
+  'evo.heat.dif': 'Diff.',
   'evo.heat.year': 'Year',
   'evo.heat.vs': ', {dif} against {bench}',
-  'evo.heat.note': '* Current month. Hover a cell to compare it with {bench}.',
+  'evo.heat.note': '* Current month. Hover a month to compare it with {bench}.',
   'evo.snow.title': 'Snowball',
   'evo.snow.none': 'There is no closed month to compare yet.',
   'evo.snow.generated': {

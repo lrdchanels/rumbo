@@ -200,6 +200,41 @@ export function drawdown(idx: ArrayLike<number>): Float64Array {
   return out;
 }
 
+export interface DrawdownStats {
+  /** The worst fall (≤ 0) and the index of its day. */
+  worst: number;
+  worstAt: number;
+  /** Index of the maximum the worst fall is measured from. */
+  peakAt: number;
+  /** First index after the worst fall back at a new maximum; null if it has not recovered. */
+  recoveredAt: number | null;
+  /** Index of the last maximum when the series ends below it; null if it ends at a maximum. */
+  underSince: number | null;
+}
+
+/** The worst fall of a drawdown series, how long it took to recover and whether it is still under
+ *  a maximum at the end. */
+export function drawdownStats(dd: ArrayLike<number>): DrawdownStats {
+  let worstAt = 0;
+  for (let i = 1; i < dd.length; i++) if (dd[i]! < dd[worstAt]!) worstAt = i;
+  let peakAt = worstAt;
+  while (peakAt > 0 && dd[peakAt]! < 0) peakAt--;
+  let recoveredAt: number | null = null;
+  for (let i = worstAt + 1; i < dd.length; i++)
+    if (dd[i]! >= 0) {
+      recoveredAt = i;
+      break;
+    }
+  let underSince: number | null = null;
+  const last = dd.length - 1;
+  if (last >= 0 && dd[last]! < 0) {
+    let i = last;
+    while (i > 0 && dd[i]! < 0) i--;
+    underSince = i;
+  }
+  return { worst: dd.length ? dd[worstAt]! : 0, worstAt, peakAt, recoveredAt, underSince };
+}
+
 /** Euros the market made each month, without what was contributed or withdrawn. Adding every
  *  month gives final value minus net contributed. */
 export function monthlyMarketGain(

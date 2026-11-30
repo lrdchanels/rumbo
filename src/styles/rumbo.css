@@ -415,9 +415,6 @@ a.btn {
 .dd-title {
   margin-top: 28px;
 }
-.year-title {
-  margin-top: 24px;
-}
 .heat-table {
   table-layout: fixed;
   font-size: 12.5px;
@@ -451,6 +448,14 @@ a.btn {
   font-weight: 600;
   border-left: 2px solid var(--border);
   width: 86px;
+}
+.heat-table .total + .total {
+  border-left-width: 1px;
+}
+.heat-table .bench-col {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .heat-table tbody tr:hover td {
   filter: brightness(0.97);

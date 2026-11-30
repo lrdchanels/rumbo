@@ -1,16 +1,24 @@
 // Evolution: value against contributions, portfolio against the benchmark and drawdown (with a
-// period and zoom), return month by month (heat map) and per year (in % or €), and the snowball.
+// period and zoom; the drawdown with its recovery), return month by month and per year against the
+// benchmark (heat map, in % or €), and the snowball.
 
 import { t } from '../i18n';
 import { day, dayOfMonth, yearOf } from '../lib/dates';
-import { drawdown, monthlyMarketGain, monthlyTable, movingAverage, rebase, sumByYear } from '../lib/series';
+import {
+  drawdown,
+  drawdownStats,
+  monthlyMarketGain,
+  monthlyTable,
+  movingAverage,
+  rebase,
+  sumByYear,
+} from '../lib/series';
 import type { Model } from '../model';
 import { store } from '../store';
 import {
   axisTooltip,
   type Chart,
   type ChartOption,
-  categoryAxis,
   chart,
   colors,
   legend,
@@ -222,39 +230,76 @@ export const evolution: View = {
 
       // The drawdown is measured from the maximum within the period.
       const dd = drawdown(idx);
-      let iMin = 0;
-      dd.forEach((v, i) => {
-        if (v < dd[iMin]!) iMin = i;
+      const st = drawdownStats(dd);
+      const at = (i: number) => m.cal.d0 + ib + i;
+      let reading = t(i0 === 0 ? 'evo.dd.reading' : 'evo.dd.readingPeriod', {
+        pct: percentSigned(st.worst, 1),
+        date: dateMedium(at(st.worstAt)),
       });
-      text(
-        '.r-dd',
-        t(i0 === 0 ? 'evo.dd.reading' : 'evo.dd.readingPeriod', {
-          pct: percentSigned(dd[iMin]!, 1),
-          date: dateMedium(m.cal.d0 + ib + iMin),
-        }),
-      );
+      if (st.worst < -0.001) {
+        reading +=
+          st.recoveredAt === null
+            ? t('evo.dd.notRecovered')
+            : t('evo.dd.recovered', {
+                count: Math.max(Math.round((st.recoveredAt - st.worstAt) / 30.44), 1),
+              });
+      }
+      if (st.underSince !== null && st.recoveredAt !== null)
+        reading += t('evo.dd.under', {
+          count: dd.length - 1 - st.underSince,
+          pct: percentSigned(dd[dd.length - 1]!, 1),
+        });
+      text('.r-dd', reading);
+      const ddB = b ? drawdown(rebase(b.index, i0)) : null;
       put(
         'dd',
         '.g-dd',
         {
-          grid: { ...GRID, top: 12 },
+          ...(ddB ? { legend: legend() } : {}),
+          grid: { ...GRID, top: ddB ? 34 : 12 },
           tooltip: axisTooltip((v) => percentSigned(v, 1), timeHead),
           dataZoom: ZOOM,
           xAxis: timeAxis(),
           yAxis: percentAxis(0),
           series: [
             {
-              name: t('evo.dd'),
+              name: t('evo.portfolio'),
               type: 'line',
               data: points(dd, cal),
               symbol: 'none',
               lineStyle: { color: c.down, width: 1.5 },
               itemStyle: { color: c.down },
               areaStyle: { color: c.down, opacity: 0.1 },
+              // The worst fall, from its maximum to the recovery (or today).
+              markArea:
+                st.worst < -0.001
+                  ? {
+                      silent: true,
+                      itemStyle: { color: c.text2, opacity: 0.08 },
+                      data: [
+                        [
+                          { xAxis: at(st.peakAt) * MS_DAY },
+                          { xAxis: at(st.recoveredAt ?? dd.length - 1) * MS_DAY },
+                        ],
+                      ],
+                    }
+                  : undefined,
             },
+            ...(ddB
+              ? [
+                  {
+                    name: benchName,
+                    type: 'line',
+                    data: points(ddB, cal),
+                    symbol: 'none',
+                    lineStyle: { color: c.neutral, width: 1.25 },
+                    itemStyle: { color: c.neutral },
+                  },
+                ]
+              : []),
           ],
         },
-        220,
+        240,
       );
     };
 
@@ -289,8 +334,6 @@ export const evolution: View = {
           <p class="sec-sub r-return"></p>
           <h3 class="sub">${t('evo.monthByMonth')}</h3>
           <div class="heat"></div>
-          <h3 class="sub year-title">${t('evo.perYear')}</h3>
-          <div class="chart g-year"></div>
         </section>`),
     );
 
@@ -326,56 +369,38 @@ export const evolution: View = {
         const title = `${monthLong(k)}: ${fmt(v)}${vs(v, bMonth.get(k))}`;
         return html`<td class="num" style="${bg(v, capMonth)}" title="${title}">${fmt(v)}${k === m.currentMonth ? '*' : ''}</td>`;
       };
-      const total = (year: number, v: number) =>
-        Number.isNaN(v)
+      // Per year: portfolio, benchmark and the difference, side by side at the end of each row.
+      const yearDif = (year: number, v: number) => {
+        const vb = bYear.get(year);
+        return vb === undefined || Number.isNaN(v) || Number.isNaN(vb) ? NaN : v - vb;
+      };
+      const capDif = cap(rows.map((r) => yearDif(r.year, r.total)));
+      const yearCell = (v: number | undefined, k: number, show: (v: number) => string, title: string) =>
+        v === undefined || Number.isNaN(v)
           ? html`<td class="blank total"></td>`
-          : html`<td class="num total" style="${bg(v, capYear)}" title="${`${year}: ${fmt(v)}${vs(v, bYear.get(year))}`}">${fmt(v)}</td>`;
+          : html`<td class="num total" style="${bg(v, k)}" title="${`${title}: ${show(v)}`}">${show(v)}</td>`;
+      const yearCells = (year: number, v: number) => [
+        yearCell(v, capYear, fmt, String(year)),
+        ...(perYearB
+          ? [
+              yearCell(bYear.get(year), capYear, fmt, `${benchName} ${year}`),
+              yearCell(yearDif(year, v), capDif, dif, `${year}: ${t('evo.heat.dif')}`),
+            ]
+          : []),
+      ];
       root.querySelector('.heat')!.innerHTML = String(html`
         <div class="table-box"><div class="table-scroll"><table class="heat-table">
-          <thead><tr><th></th>${monthNames().map((n) => html`<th class="num">${n}</th>`)}<th class="num total">${t('evo.heat.year')}</th></tr></thead>
+          <thead><tr><th></th>${monthNames().map((n) => html`<th class="num">${n}</th>`)}<th class="num total">${t('evo.heat.year')}</th>${
+            perYearB
+              ? html`<th class="num total bench-col" title="${benchName}">${benchName}</th><th class="num total">${t('evo.heat.dif')}</th>`
+              : ''
+          }</tr></thead>
           <tbody>${rows.map(
             (r) =>
-              html`<tr><th scope="row">${r.year}</th>${r.months.map((v, i) => cell(v, r.year * 12 + i))}${total(r.year, r.total)}</tr>`,
+              html`<tr><th scope="row">${r.year}</th>${r.months.map((v, i) => cell(v, r.year * 12 + i))}${yearCells(r.year, r.total)}</tr>`,
           )}</tbody>
         </table></div></div>
         ${rows.some((r) => r.year === yearOf(m.today)) ? html`<p class="note">${t('evo.heat.note', { bench: benchName })}</p>` : ''}`);
-
-      put(
-        'year',
-        '.g-year',
-        {
-          legend: legend({ data: [t('evo.portfolio'), ...(perYearB ? [benchName] : [])] }),
-          grid: GRID,
-          tooltip: axisTooltip(fmt),
-          xAxis: categoryAxis(perYear.years.map(String)),
-          yAxis: euros ? valueAxis(moneyCompact) : percentAxis(0),
-          series: [
-            {
-              name: t('evo.portfolio'),
-              type: 'bar',
-              data: perYear.v.map((v) => ({
-                value: v,
-                itemStyle: { color: v >= 0 ? c.up : c.down, borderRadius: 2 },
-              })),
-              itemStyle: { color: c.up },
-              barGap: '12%',
-              barMaxWidth: 36,
-            },
-            ...(perYearB
-              ? [
-                  {
-                    name: benchName,
-                    type: 'bar',
-                    data: perYear.years.map((a) => perYearB.v[perYearB.years.indexOf(a)]),
-                    itemStyle: { color: c.neutral, opacity: 0.5, borderRadius: 2 },
-                    barMaxWidth: 36,
-                  },
-                ]
-              : []),
-          ],
-        },
-        260,
-      );
     };
 
     root.querySelector('[data-seg="unit"]')!.addEventListener('click', (ev) => {
