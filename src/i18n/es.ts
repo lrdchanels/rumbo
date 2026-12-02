@@ -119,6 +119,9 @@ export const es = {
   'sidebar.import.title': 'Importar el extracto de Inversis',
   'sidebar.refresh': 'Actualizar precios',
   'sidebar.refresh.title': 'Volver a descargar los precios',
+  'sidebar.inversis': 'Web de Inversis',
+  'sidebar.inversis.title': 'Abrir la web de Inversis en el navegador para descargar el extracto',
+  'menu.inversis': 'Abrir la web de Inversis',
   'menu.import': 'Importar extracto…',
   'menu.refresh': 'Actualizar precios',
 
@@ -212,7 +215,7 @@ export const es = {
   'welcome.step1.before': 'En la',
   'welcome.step1.link': 'web de Inversis',
   'welcome.step1.after':
-    ', con tu usuario de MyInvestor: Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones. Filtra desde que abriste la cuenta hasta hoy y descarga el Excel.',
+    ', con tu usuario de MyInvestor: Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones. En Tipo de producto elige «-Todos-», en la fecha de inicio pon 01/01/2025 y descarga el Excel.',
   'welcome.step2.title': 'Impórtalo aquí.',
   'welcome.step2.text':
     'Las siguientes veces basta con el de los últimos días: se suma a lo guardado sin duplicar.',
@@ -595,7 +598,7 @@ export const es = {
   'settings.data.empty': 'Aún no hay operaciones.',
   'settings.data.demo': 'Estás viendo la cartera de ejemplo: nada de lo que hagas aquí se guarda.',
   'settings.data.import.text':
-    'El de Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones en la web de Inversis. Se suma a lo guardado sin duplicar nada: basta con el de los últimos días.',
+    'El de Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones en la web de Inversis, con Tipo de producto «-Todos-». Se suma a lo guardado sin duplicar nada: basta con el de los últimos días.',
   'settings.about.sub':
     'Tu cartera de fondos, clara. Compatible con los extractos de MyInvestor (Inversis). Rumbo no es un producto de MyInvestor ni está relacionado con ellos.',
   'settings.about.privacy.title': 'Privacidad',

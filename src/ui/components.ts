@@ -24,6 +24,7 @@ export const ICONS = {
   list: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   chart: '<path d="M4 18l5-6 4 3 7-9"/><path d="M15 6h5v5"/>',
   folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
+  external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
   bell: '<path d="M6 16V11a6 6 0 1 1 12 0v5l2 2H4z"/><path d="M10 20h4"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
 } as const;

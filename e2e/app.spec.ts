@@ -36,6 +36,17 @@ test('without data it opens on the welcome screen in Spanish', async ({ page }) 
   await expect(page.getByRole('button', { name: 'Ver una cartera de ejemplo' })).toBeVisible();
 });
 
+test('the sidebar opens the Inversis website in a new tab', async ({ page, context }) => {
+  const requested = new Promise<string>((resolve) =>
+    context.route('https://www.inversis.com/**', (route) => {
+      resolve(route.request().url());
+      return route.abort();
+    }),
+  );
+  await page.getByRole('button', { name: 'Web de Inversis', exact: true }).click();
+  expect(await requested).toBe('https://www.inversis.com/index.html?cobranding=cbmyinvestor');
+});
+
 test('the sample portfolio paints every view without errors and is never saved', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

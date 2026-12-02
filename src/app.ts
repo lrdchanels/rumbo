@@ -84,6 +84,7 @@ function shell() {
             ${VIEWS.filter((v) => v.nav === 'main').map((v) => html`<a href="#${v.id}" data-route="${v.id}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
           </nav>
           <div class="sidebar-foot">
+            <button class="side-btn" data-action="inversis.open" title="${t('sidebar.inversis.title')}">${icon('external')}<span>${t('sidebar.inversis')}</span></button>
             <button class="side-btn" data-action="statements.import" title="${t('sidebar.import.title')}">${icon('download')}<span>${t('import.title')}</span></button>
             <button class="side-btn needs-data" data-action="prices.refresh" title="${t('sidebar.refresh.title')}">${icon('refresh')}<span>${t('sidebar.refresh')}</span></button>
             <button class="side-btn" data-action="private.toggle" aria-pressed="false" title="${t('sidebar.private.title', { shortcut: keysLabel(PRIVATE_KEYS, t('keys.shift')) })}">${icon('eye')}<span class="private-text"></span></button>
@@ -656,6 +657,7 @@ async function buildMenu() {
       {
         text: t('menu.file'),
         items: [
+          item('inversis.open', t('menu.inversis')),
           item('statements.import', t('menu.import'), 'mod+o'),
           item('prices.refresh', t('menu.refresh')),
           { separator: true },

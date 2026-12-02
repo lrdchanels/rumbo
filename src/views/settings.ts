@@ -549,7 +549,8 @@ function dataSection(root: HTMLElement) {
       row(
         t('import.title'),
         t('settings.data.import.text'),
-        html`<button class="btn primary" data-action="statements.import">${t('import.title')}</button>`,
+        html`<button class="btn" data-action="inversis.open">${t('sidebar.inversis')}</button>
+          <button class="btn primary" data-action="statements.import">${t('import.title')}</button>`,
       ),
       row(
         t('settings.data.backup.title'),
