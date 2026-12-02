@@ -3503,7 +3503,7 @@ dependencies = [
 
 [[package]]
 name = "rumbo"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "log",
  "reqwest 0.12.28",
