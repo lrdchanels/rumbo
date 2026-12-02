@@ -27,7 +27,8 @@ Rumbo se actualiza solo: cuando sale una versión nueva, te lo dice y se instala
 1. **Descarga el extracto de operaciones.** En la
    [web de Inversis](https://www.inversis.com/index.html?cobranding=cbmyinvestor), con tu usuario
    de MyInvestor: **Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones**.
-   La primera vez, filtra desde que abriste la cuenta hasta hoy y descarga el Excel. El fichero
+   En *Tipo de producto* elige **-Todos-** y en la fecha de inicio pon **01/01/2025**; luego
+   descarga el Excel. Desde la app la abres con el botón *Web de Inversis* de la barra lateral. El fichero
    bueno trae las columnas ISIN, Títulos/NOMINAL, Precio Neto e Importe neto. El de *Cuentas →
    Corriente* no sirve: no tiene ISIN ni participaciones.
 2. **Impórtalo** con el botón *Importar extracto*. Rumbo descarga los precios de tus fondos de

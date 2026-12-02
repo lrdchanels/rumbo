@@ -117,6 +117,9 @@ export const en: Messages = {
   'sidebar.import.title': 'Import the Inversis statement',
   'sidebar.refresh': 'Update prices',
   'sidebar.refresh.title': 'Download the prices again',
+  'sidebar.inversis': 'Inversis website',
+  'sidebar.inversis.title': 'Open the Inversis website in the browser to download the statement',
+  'menu.inversis': 'Open the Inversis website',
   'menu.import': 'Import statement…',
   'menu.refresh': 'Update prices',
 
@@ -207,7 +210,7 @@ export const en: Messages = {
   'welcome.step1.before': 'On the',
   'welcome.step1.link': 'Inversis website',
   'welcome.step1.after':
-    ', with your MyInvestor user: Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones. Filter from when you opened the account until today and download the Excel file.',
+    ', with your MyInvestor user: Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones. Set Tipo de producto to “-Todos-”, set the start date to 01/01/2025 and download the Excel file.',
   'welcome.step2.title': 'Import it here.',
   'welcome.step2.text':
     'Next time the last few days are enough: it is added to what is saved without duplicates.',
@@ -591,7 +594,7 @@ export const en: Messages = {
   'settings.data.empty': 'No operations yet.',
   'settings.data.demo': 'You are looking at the sample portfolio: nothing you do here is saved.',
   'settings.data.import.text':
-    'The one in Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones on the Inversis website. It is added to what is saved without duplicates: the last few days are enough.',
+    'The one in Inversiones → Fondos → Operaciones y consultas → Consulta de operaciones on the Inversis website, with Tipo de producto set to “-Todos-”. It is added to what is saved without duplicates: the last few days are enough.',
   'settings.about.sub':
     'Your fund portfolio, clear. Works with MyInvestor (Inversis) statements. Rumbo is not a MyInvestor product and is not related to them.',
   'settings.about.privacy.title': 'Privacy',
