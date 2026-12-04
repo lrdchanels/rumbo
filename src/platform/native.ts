@@ -10,8 +10,13 @@ const invoke = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T
 
 let shortcut: string | null = null;
 
+/** Android's WebView says so in its user agent; the desktop-only plugins are not registered there
+ *  (src-tauri/src/lib.rs), so their calls are skipped. */
+const mobile = typeof navigator !== 'undefined' && /android|iphone|ipad/i.test(navigator.userAgent);
+
 export const native: Platform = {
   isApp: true,
+  mobile,
 
   async read(key) {
     const text = await invoke<string | null>('storage_read', { key });
@@ -79,6 +84,7 @@ export const native: Platform = {
     return getVersion();
   },
   async checkUpdate() {
+    if (mobile) return null;
     try {
       const { check } = await import('@tauri-apps/plugin-updater');
       const u = await check();
@@ -108,6 +114,7 @@ export const native: Platform = {
   },
 
   async setMenu(spec) {
+    if (mobile) return;
     const { Menu, Submenu, MenuItem, PredefinedMenuItem } = await import('@tauri-apps/api/menu');
     const submenus = await Promise.all(
       spec.map(async (s) =>
@@ -128,6 +135,7 @@ export const native: Platform = {
   },
 
   async setGlobalShortcut(accelerator) {
+    if (mobile) return;
     const gs = await import('@tauri-apps/plugin-global-shortcut');
     if (shortcut) await gs.unregister(shortcut);
     shortcut = accelerator;

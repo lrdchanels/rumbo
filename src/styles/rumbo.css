@@ -757,3 +757,35 @@ tr.candidates td {
     margin-left: 0;
   }
 }
+@media (max-width: 640px) {
+  /* Weights: name, weight and deviation on one line; the bar under them, full width; then the status. */
+  .w-list {
+    grid-template-columns: 1fr;
+  }
+  .w-row,
+  .w-group {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+    row-gap: 6px;
+  }
+  .w-name {
+    grid-area: 1 / 1;
+  }
+  .w-now {
+    grid-area: 1 / 2;
+  }
+  .w-dev {
+    grid-area: 1 / 3;
+  }
+  .w-track {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+  .w-status {
+    grid-area: 3 / 1 / 4 / -1;
+    white-space: normal;
+  }
+  .w-of,
+  .w-group > span:empty {
+    display: none;
+  }
+}

@@ -23,6 +23,7 @@ const accept = (extensions: string[]) => extensions.map((e) => `.${e}`).join(','
 
 export const browser: Platform = {
   isApp: false,
+  mobile: false,
 
   async read(key) {
     const text = localStorage.getItem(prefix + key);

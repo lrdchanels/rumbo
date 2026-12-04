@@ -81,7 +81,7 @@ function shell() {
         <aside class="sidebar">
           <div class="brand"><img src="/icon.svg" alt=""><span>${APP.name}</span></div>
           <nav class="nav" aria-label="${t('nav.sections')}">
-            ${VIEWS.filter((v) => v.nav === 'main').map((v) => html`<a href="#${v.id}" data-route="${v.id}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
+            ${VIEWS.filter((v) => v.nav === 'main').map((v) => html`<a href="#${v.id}" data-route="${v.id}" aria-label="${t(v.title)}" title="${t(v.title)}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
           </nav>
           <div class="sidebar-foot">
             <button class="side-btn" data-action="inversis.open" title="${t('sidebar.inversis.title')}">${icon('external')}<span>${t('sidebar.inversis')}</span></button>
@@ -89,7 +89,7 @@ function shell() {
             <button class="side-btn needs-data" data-action="prices.refresh" title="${t('sidebar.refresh.title')}">${icon('refresh')}<span>${t('sidebar.refresh')}</span></button>
             <button class="side-btn" data-action="private.toggle" aria-pressed="false" title="${t('sidebar.private.title', { shortcut: keysLabel(PRIVATE_KEYS, t('keys.shift')) })}">${icon('eye')}<span class="private-text"></span></button>
             <button class="side-btn" data-action="theme.toggle" title="${t('sidebar.theme.title')}">${icon('theme')}<span class="theme-text"></span></button>
-            ${VIEWS.filter((v) => v.nav === 'footer').map((v) => html`<a class="side-btn" href="#${v.id}" data-route="${v.id}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
+            ${VIEWS.filter((v) => v.nav === 'footer').map((v) => html`<a class="side-btn" href="#${v.id}" data-route="${v.id}" aria-label="${t(v.title)}" title="${t(v.title)}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
           </div>
         </aside>
         <main tabindex="-1">
@@ -748,7 +748,8 @@ export async function start(): Promise<void> {
   if (loadError) toast(t('error.loadData', { error: errorText(loadError) }), 'error');
   await buildMenu();
   await applyGlobalShortcut();
-  if (platform.isApp && store.config.value.preferences.updates) setTimeout(() => void checkUpdate(), 4000);
+  if (platform.isApp && !platform.mobile && store.config.value.preferences.updates)
+    setTimeout(() => void checkUpdate(), 4000);
   await loadAndCompute();
 }
 

@@ -62,6 +62,9 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export interface Platform {
   /** True inside the Tauri app, false in a plain browser. */
   readonly isApp: boolean;
+  /** The app on a phone or tablet (Android): no updater (a new version is a new APK), no global
+   *  shortcut, no native menu and no data folder to open. False in the browser. */
+  readonly mobile: boolean;
 
   /* storage: JSON documents in the app data folder, written atomically */
   read<T = unknown>(key: StoreKey): Promise<T | null>;

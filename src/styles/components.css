@@ -361,6 +361,9 @@ textarea:focus {
 .table-box {
   border-top: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
+  /* In a grid or flex column, never wider than it: wide tables scroll inside .table-scroll. */
+  min-width: 0;
+  max-width: 100%;
 }
 .table-scroll {
   overflow: auto;

@@ -190,3 +190,45 @@ test('backup downloads a JSON file with the operations', async ({ page }) => {
   expect(backup.docs.movimientos.value.movements).toHaveLength(2);
   expect(backup.docs.cache_precios).toBeUndefined();
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('every view fits the width and the sections are in a bottom bar', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+    await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+
+    const nav = page.getByRole('navigation', { name: 'Secciones' });
+    const bar = await page.locator('.sidebar').boundingBox();
+    expect(bar!.y + bar!.height).toBeCloseTo(844, 0);
+    expect(bar!.width).toBe(390);
+
+    for (const link of ['Resumen', 'Plan', 'Evolución', 'Fondos', 'Movimientos', 'Fiscal']) {
+      await nav.getByRole('link', { name: link }).click();
+      await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
+      await page.screenshot({ path: `test-results/phone-${link}.png`, fullPage: false });
+      // Nothing makes the page scroll sideways.
+      const wide = await page.evaluate(() => {
+        const main = document.querySelector('main')!;
+        if (main.scrollWidth - main.clientWidth <= 1) return [];
+        // What sticks out past the right edge outside a scrolling box (wide tables scroll in theirs).
+        const clipped = (e: HTMLElement) => {
+          for (let p = e.parentElement; p && p !== main; p = p.parentElement)
+            if (getComputedStyle(p).overflowX !== 'visible') return true;
+          return false;
+        };
+        return [...main.querySelectorAll<HTMLElement>('*')]
+          .filter((e) => e.getBoundingClientRect().right > main.clientWidth + 1 && !clipped(e))
+          .slice(0, 5)
+          .map(
+            (e) =>
+              `${e.tagName.toLowerCase()}.${e.className} (${Math.round(e.getBoundingClientRect().right)}px)`,
+          );
+      });
+      expect(wide, link).toEqual([]);
+    }
+    expect(errors).toEqual([]);
+  });
+});
