@@ -99,12 +99,18 @@ export class Doc<T> {
     await platform.write(this.key, this.envelope());
   }
 
-  /** Changes the value with `f` and saves it. If saving fails the change is undone and the error rethrown. */
+  /**
+   * Changes the value with `f` and saves it. If the result fails `validate` (it could not be loaded
+   * back: e.g. a NaN, which JSON stores as null) or saving fails, the change is undone and an error
+   * thrown.
+   */
   async update(f: (value: T) => void): Promise<void> {
     // Documents are plain JSON, so a JSON round trip is an exact copy.
     const before = JSON.parse(JSON.stringify(this.value)) as T;
     f(this.value);
     try {
+      if (this.opts.validate && !this.opts.validate(this.value))
+        throw new InvalidDocumentError(`${this.key}: invalid shape`);
       await this.save();
     } catch (e) {
       this.value = before;

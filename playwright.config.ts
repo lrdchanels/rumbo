@@ -2,7 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E tests run the UI in a plain browser (`npm run dev`): the platform layer falls back to
 // localStorage and browser dialogs, so no Tauri build is needed. See src/platform/browser.ts.
-// Own port, so a running `npm run dev` / `tauri dev` (1420) is never mistaken for the test server.
+// Own port, so a running `npm run dev` / `tauri dev` (1420) is never mistaken for the test server;
+// --bypass-lock because Vite 8 otherwise refuses a second dev server for the same project.
 const PORT = 14_290;
 
 export default defineConfig({
@@ -14,7 +15,7 @@ export default defineConfig({
   use: { baseURL: `http://localhost:${PORT}`, trace: 'retain-on-failure', locale: 'es-ES' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: `npx vite --port ${PORT} --strictPort`,
+    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
   },

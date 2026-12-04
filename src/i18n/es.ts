@@ -45,7 +45,8 @@ export const es = {
   'reset.action': 'Borrar todo',
   'reset.done': 'Datos borrados.',
 
-  'error.loadData': 'No se han podido leer tus datos: {error}',
+  'error.loadData':
+    'No se han podido leer tus datos: {error}. Para no perderlos, no se guardará ningún cambio hasta que restaures una copia o borres los datos en Ajustes.',
   'error.title': 'Algo ha fallado',
   'error.body':
     'La app ha encontrado un error inesperado. Puedes seguir usándola; si se repite, copia el detalle y avísanos.',
@@ -231,6 +232,11 @@ export const es = {
   'import.unreadable': 'No se ha podido leer el extracto: {error}',
   'import.nothing': 'El extracto no trae ninguna compra ni venta.',
   'import.nothingNew': 'El extracto no trae nada nuevo: ya estaba todo guardado.',
+  'import.skipped': {
+    one: '{count} compra o venta del extracto no tiene participaciones o importe legibles y no se ha importado.',
+    other:
+      '{count} compras o ventas del extracto no tienen participaciones o importe legibles y no se han importado.',
+  },
   'import.added': '{added}; {total} en total.',
 
   'prices.loading': 'Descargando los precios de tus fondos…',

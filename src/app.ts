@@ -498,14 +498,15 @@ async function importStatementFiles() {
   await store.tradePrices.update((d) => {
     d.prices = r.prices;
   });
-  toast(
-    r.added
-      ? t('import.added', {
-          added: t('count.newOperations', { count: r.added }),
-          total: t('count.operations', { count: r.movements.length }),
-        })
-      : t('import.nothingNew'),
-  );
+  const summary = r.added
+    ? t('import.added', {
+        added: t('count.newOperations', { count: r.added }),
+        total: t('count.operations', { count: r.movements.length }),
+      })
+    : t('import.nothingNew');
+  // One toast: a second one would replace the first.
+  if (imported.skipped) toast(`${summary} ${t('import.skipped', { count: imported.skipped })}`, 'error');
+  else toast(summary);
   if (app.route === 'settings') location.hash = `#${DEFAULT_VIEW}`;
   await loadAndCompute();
 }

@@ -43,7 +43,8 @@ export const en: Messages = {
   'reset.action': 'Delete everything',
   'reset.done': 'Data deleted.',
 
-  'error.loadData': 'Your data could not be read: {error}',
+  'error.loadData':
+    'Your data could not be read: {error}. So they are not lost, no change will be saved until you restore a backup or delete the data in Settings.',
   'error.title': 'Something went wrong',
   'error.body':
     'The app hit an unexpected error. You can keep using it; if it happens again, copy the details and let us know.',
@@ -226,6 +227,11 @@ export const en: Messages = {
   'import.unreadable': 'Could not read the statement: {error}',
   'import.nothing': 'The statement has no purchases or sales.',
   'import.nothingNew': 'The statement has nothing new: everything was already saved.',
+  'import.skipped': {
+    one: '{count} purchase or sale in the statement has unreadable units or amount and was not imported.',
+    other:
+      '{count} purchases or sales in the statement have unreadable units or amount and were not imported.',
+  },
   'import.added': '{added}; {total} in total.',
 
   'prices.loading': 'Downloading your funds’ prices…',

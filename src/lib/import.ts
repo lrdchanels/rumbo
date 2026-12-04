@@ -131,10 +131,17 @@ export function statement(rows: string[][]): StatementRow[] {
     }));
 }
 
-/** Statement operations → signed movements (buys +, sells −). */
+/** A purchase or sale of the statement (pledges and other operations are left out). */
+const isTrade = (o: StatementRow) => INCOMING.includes(o.type) || OUTGOING.includes(o.type);
+/** Units and amount are numbers: a blank or unreadable cell would store NaN, and a document with
+ *  NaN no longer loads. */
+const isReadable = (o: StatementRow) => Number.isFinite(o.units) && Number.isFinite(o.amount);
+
+/** Statement operations → signed movements (buys +, sells −). Purchases and sales whose units or
+ *  amount cannot be read are left out (see `unreadable`). */
 export function toMovements(ops: readonly StatementRow[]): Movement[] {
   const mov = ops
-    .filter((o) => INCOMING.includes(o.type) || OUTGOING.includes(o.type))
+    .filter((o) => isTrade(o) && isReadable(o))
     .map((o) => {
       const sign = INCOMING.includes(o.type) ? 1 : -1;
       return {
@@ -202,17 +209,22 @@ export function combine(sources: readonly (readonly Movement[])[]): Movement[] {
   return byDay(out);
 }
 
+/** Purchases and sales left out because their units or amount cannot be read. */
+export const unreadable = (ops: readonly StatementRow[]): number =>
+  ops.filter((o) => isTrade(o) && !isReadable(o)).length;
+
 export interface Imported {
   movements: Movement[];
   prices: TradePrice[];
 }
 
-/** One or more statements (rows) → movements and trade prices. */
-export function importStatements(rowLists: readonly string[][][]): Imported {
+/** One or more statements (rows) → movements, trade prices and how many operations were left out. */
+export function importStatements(rowLists: readonly string[][][]): Imported & { skipped: number } {
   const exts = rowLists.map(statement);
   return {
     movements: combine(exts.map(toMovements)),
     prices: tradePrices(exts.flat()),
+    skipped: exts.reduce((s, e) => s + unreadable(e), 0),
   };
 }
 

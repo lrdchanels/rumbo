@@ -11,6 +11,7 @@ import {
   statement,
   toMovements,
   tradePrices,
+  unreadable,
 } from '../src/lib/import';
 import { irr } from '../src/lib/irr';
 import { type Movement, normalise } from '../src/lib/movements';
@@ -604,6 +605,20 @@ describe('Import', () => {
     expect([m[1]!.units, m[1]!.amount]).toEqual([-4, -48]);
     expect(m[2]!.units).toBe(2);
     expect(tradePrices(ext)).toHaveLength(3);
+  });
+
+  it('leaves out purchases and sales whose units or amount cannot be read', () => {
+    const row = { day: '2025-01-01', isin: 'A', name: 'Fondo A', price: 10 };
+    const ext: StatementRow[] = [
+      { ...row, type: 'SUSCRIPCION', units: 10, amount: 100 },
+      { ...row, type: 'SUSCRIPCION', units: parseNumber(''), amount: 100 },
+      { ...row, type: 'REEMBOLSO', units: 1, amount: parseNumber('n/d') },
+      { ...row, type: 'BLOQUEO IICS', units: 6, amount: parseNumber('') },
+    ];
+    const m = toMovements(ext);
+    expect(m).toHaveLength(1);
+    expect(m.every((o) => Number.isFinite(o.units) && Number.isFinite(o.amount))).toBe(true);
+    expect(unreadable(ext)).toBe(2);
   });
 
   it('dates are day/month even when the first one is ambiguous', () => {
