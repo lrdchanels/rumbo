@@ -87,10 +87,10 @@ export const en: Messages = {
   'settings.shortcut': 'Global shortcut {shortcut} to show the window',
   'settings.shortcut.hint': 'Works even when the app is in the background.',
   'settings.data.sub':
-    'Everything is stored on your computer; Rumbo only connects to Yahoo Finance for prices.',
+    'Everything is stored on your device; Rumbo only connects to Yahoo Finance for prices.',
   'settings.data.backup.title': 'Backup',
   'settings.data.backup.text':
-    'One file with your operations, plan and settings. Use it to move them to another computer.',
+    'One file with your operations, plan and settings. Use it to move them to another device.',
   'settings.data.backup.export': 'Save backup',
   'settings.data.backup.restore': 'Restore backup',
   'settings.data.folder.title': 'Data folder',
@@ -206,7 +206,7 @@ export const en: Messages = {
 
   'welcome.title': 'Your fund portfolio, clear',
   'welcome.lede':
-    'What it is worth, what you really earn, what to buy this month and what tax you will pay. Everything stays on your computer.',
+    'What it is worth, what you really earn, what to buy this month and what tax you will pay. Everything stays on your device.',
   'welcome.step1.title': 'Download the operations statement.',
   'welcome.step1.before': 'On the',
   'welcome.step1.link': 'Inversis website',
@@ -605,7 +605,7 @@ export const en: Messages = {
     'Your fund portfolio, clear. Works with MyInvestor (Inversis) statements. Rumbo is not a MyInvestor product and is not related to them.',
   'settings.about.privacy.title': 'Privacy',
   'settings.about.privacy.text':
-    'Your data does not leave your computer. For prices, Rumbo asks Yahoo Finance for your funds’ tickers, with nothing that identifies you. Private mode ({shortcut}) hides amounts on screen.',
+    'Your data does not leave your device. For prices, Rumbo asks Yahoo Finance for your funds’ tickers, with nothing that identifies you. Private mode ({shortcut}) hides amounts on screen.',
   'settings.about.code.title': 'Open source',
   'settings.about.code.text':
     'Rumbo is free software under the MIT licence. You can see the code, report a bug or suggest improvements on GitHub.',
