@@ -1,15 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions of the main window. The app's own commands (src-tauri/src) need no entry here; plugin APIs called from TypeScript do. openUrl only reaches Rumbo's GitHub repo and the Inversis website (where the statement is downloaded).",
+  "description": "Permissions of the main window on every platform. The app's own commands (src-tauri/src) need no entry here; plugin APIs called from TypeScript do. openUrl only reaches Rumbo's GitHub repo and the Inversis website (where the statement is downloaded). The fs plugin is used from Rust only: no fs permission on purpose.",
   "windows": [
     "main"
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-show",
-    "core:window:allow-unminimize",
-    "core:window:allow-set-focus",
     "dialog:allow-ask",
     "dialog:allow-message",
     {
@@ -23,22 +20,7 @@
         }
       ]
     },
-    {
-      "identifier": "opener:allow-open-path",
-      "allow": [
-        {
-          "path": "$APPDATA"
-        },
-        {
-          "path": "$APPLOG"
-        }
-      ]
-    },
     "log:default",
-    "notification:default",
-    "global-shortcut:allow-register",
-    "global-shortcut:allow-unregister",
-    "updater:default",
-    "process:allow-restart"
+    "notification:default"
   ]
 }

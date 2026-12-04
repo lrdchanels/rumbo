@@ -50,7 +50,7 @@ UI state that survives repaint (selected tab, sort, filter): `ctx.state.foo`.
    ```
 
    Put the logic in a plain function and unit-test it in `#[cfg(test)] mod tests`.
-2. List it in `generate_handler![…]` in `src-tauri/src/main.rs`.
+2. List it in `generate_handler![…]` in `src-tauri/src/lib.rs`.
 3. Add the method to `Platform` in `src/platform/types.ts`, implement it in `native.ts`
    (`invoke('word_count', { text })`; argument names are camelCase in TS, snake_case in Rust)
    and in `browser.ts` (a JS equivalent or a deterministic fake).
@@ -91,7 +91,7 @@ Test the migration in `test/store.test.ts`.
 ## Add a Tauri plugin
 
 1. `npm i @tauri-apps/plugin-<name>` and `cargo add tauri-plugin-<name> --manifest-path src-tauri/Cargo.toml`.
-2. Register it in `main.rs`: `.plugin(tauri_plugin_<name>::init())`.
+2. Register it in `lib.rs`: `.plugin(tauri_plugin_<name>::init())` (under `#[cfg(desktop)]` if it is desktop-only).
 3. Add its permissions to `src-tauri/capabilities/default.json` (least privilege: specific
    `allow-*` entries rather than `<name>:default` when you can).
 4. Wrap it in `src/platform/` (types + native + browser fallback).

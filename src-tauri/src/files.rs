@@ -3,11 +3,11 @@
 
 use crate::error::{AppError, Result};
 use serde::Deserialize;
-use std::fs;
-use std::path::{Path, PathBuf};
+use std::io::{Read, Write};
 use tauri::ipc::Response;
 use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, FilePath};
+use tauri_plugin_fs::{FsExt, OpenOptions};
 
 /// Largest file the app reads into memory.
 pub const MAX_FILE_BYTES: u64 = 100 * 1024 * 1024;
@@ -19,26 +19,79 @@ pub struct Filter {
     pub extensions: Vec<String>,
 }
 
-fn to_path(f: FilePath) -> Result<PathBuf> {
-    f.into_path().map_err(|e| AppError::Tauri(e.to_string()))
-}
-
 fn exts(f: &Filter) -> Vec<&str> {
     f.extensions.iter().map(String::as_str).collect()
 }
 
-/// Fails with NotAllowed when the file is larger than `max`.
-pub fn check_size(path: &Path, max: u64) -> Result<()> {
-    let len = fs::metadata(path)
-        .map_err(|e| AppError::io("Cannot read", path, e))?
-        .len();
-    if len > max {
+fn io_error(action: &'static str, f: &FilePath, source: std::io::Error) -> AppError {
+    AppError::Io {
+        action,
+        path: f.to_string(),
+        source,
+    }
+}
+
+/// Reads everything from `r`, failing with NotAllowed when it is larger than `max`. Reading (not
+/// asking the size first) also works for Android content URIs, which have no metadata.
+pub fn read_limited(mut r: impl Read, max: u64, what: &str) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    r.by_ref()
+        .take(max + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| AppError::Tauri(format!("Cannot read {what}: {e}")))?;
+    if bytes.len() as u64 > max {
         return Err(AppError::NotAllowed(format!(
-            "{} is too large ({len} bytes, max {max})",
-            path.display()
+            "{what} is too large (max {max} bytes)"
         )));
     }
-    Ok(())
+    Ok(bytes)
+}
+
+/// Reads a file the user picked: a path on desktop, a content:// URI on Android.
+fn read_picked(app: &AppHandle, f: &FilePath) -> Result<Vec<u8>> {
+    let mut opts = OpenOptions::new();
+    opts.read(true);
+    let file = app
+        .fs()
+        .open(f.clone(), opts)
+        .map_err(|e| io_error("Cannot read", f, e))?;
+    read_limited(file, MAX_FILE_BYTES, &f.to_string())
+}
+
+/// Decodes %XX escapes (invalid ones are kept as they are).
+pub fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = |c: u8| (c as char).to_digit(16);
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let (Some(h), Some(l)) = (hex(b[i + 1]), hex(b[i + 2])) {
+                out.push((h * 16 + l) as u8);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// File name of a picked file. A content:// URI usually ends in an encoded document id such as
+/// `primary%3ADownload%2Fextracto.xls`: its last part after `/` or `:` once decoded.
+pub fn file_name(f: &FilePath) -> String {
+    match f {
+        FilePath::Path(p) => p
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        FilePath::Url(u) => {
+            let last = u.path().rsplit('/').next().unwrap_or_default();
+            let decoded = percent_decode(last);
+            decoded.rsplit(['/', ':']).next().unwrap_or_default().to_string()
+        }
+    }
 }
 
 /// Picked files → one binary buffer, decoded by src/lib/pack.ts:
@@ -78,17 +131,8 @@ pub async fn pick_files(
         d.blocking_pick_file().into_iter().collect()
     };
     let files = picked
-        .into_iter()
-        .map(|f| {
-            let path = to_path(f)?;
-            check_size(&path, MAX_FILE_BYTES)?;
-            let bytes = fs::read(&path).map_err(|e| AppError::io("Cannot read", &path, e))?;
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            Ok((name, bytes))
-        })
+        .iter()
+        .map(|f| Ok((file_name(f), read_picked(&app, f)?)))
         .collect::<Result<Vec<_>>>()?;
     Ok(Response::new(pack(&files)))
 }
@@ -104,11 +148,10 @@ pub async fn open_text(app: AppHandle, filter: Filter) -> Result<Option<String>>
     else {
         return Ok(None);
     };
-    let path = to_path(f)?;
-    check_size(&path, MAX_FILE_BYTES)?;
-    fs::read_to_string(&path)
+    let bytes = read_picked(&app, &f)?;
+    String::from_utf8(bytes)
         .map(Some)
-        .map_err(|e| AppError::io("Cannot read", &path, e))
+        .map_err(|e| AppError::Tauri(format!("{f} is not UTF-8 text: {e}")))
 }
 
 /// Save dialog and write → the chosen path, or None if cancelled.
@@ -128,9 +171,16 @@ pub async fn save_as(
     else {
         return Ok(None);
     };
-    let path = to_path(f)?;
-    fs::write(&path, contents).map_err(|e| AppError::io("Cannot write", &path, e))?;
-    Ok(Some(path.to_string_lossy().into_owned()))
+    let mut opts = OpenOptions::new();
+    opts.write(true).create(true).truncate(true);
+    let mut file = app
+        .fs()
+        .open(f.clone(), opts)
+        .map_err(|e| io_error("Cannot write", &f, e))?;
+    file.write_all(contents.as_bytes())
+        .and_then(|()| file.sync_all())
+        .map_err(|e| io_error("Cannot write", &f, e))?;
+    Ok(Some(f.to_string()))
 }
 
 #[cfg(test)]
@@ -149,10 +199,29 @@ mod tests {
 
     #[test]
     fn refuses_files_over_the_limit() {
-        let p = std::env::temp_dir().join(format!("tauri-template-size-{}", std::process::id()));
-        fs::write(&p, [0u8; 10]).unwrap();
-        assert!(check_size(&p, 10).is_ok());
-        assert!(matches!(check_size(&p, 9), Err(AppError::NotAllowed(_))));
-        let _ = fs::remove_file(&p);
+        assert_eq!(read_limited(&[7u8; 10][..], 10, "x").unwrap().len(), 10);
+        assert!(matches!(
+            read_limited(&[0u8; 10][..], 9, "x"),
+            Err(AppError::NotAllowed(_))
+        ));
+    }
+
+    #[test]
+    fn names_paths_and_content_uris() {
+        let path = FilePath::Path(std::path::PathBuf::from("dir").join("extracto.xls"));
+        assert_eq!(file_name(&path), "extracto.xls");
+        let uri = |s: &str| FilePath::Url(s.parse().unwrap());
+        assert_eq!(
+            file_name(&uri("content://com.android.externalstorage.documents/document/primary%3ADownload%2Fextracto%20(1).xls")),
+            "extracto (1).xls"
+        );
+        assert_eq!(
+            file_name(&uri(
+                "content://com.android.providers.downloads.documents/document/msf%3A1000"
+            )),
+            "1000"
+        );
+        assert_eq!(percent_decode("a%2Fb%zz%4"), "a/b%zz%4");
+        assert_eq!(percent_decode("a%C3%B1"), "añ");
     }
 }

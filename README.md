@@ -19,8 +19,12 @@ Descarga el instalador de tu sistema en la página de
   está firmada por Apple: la primera vez, haz clic derecho sobre Rumbo → *Abrir* → *Abrir*. Si
   macOS dice que «está dañada», abre Terminal y ejecuta `xattr -cr /Applications/Rumbo.app`.
 - **Linux:** `.AppImage`, `.deb` o `.rpm`.
+- **Android:** `Rumbo_x.y.z_android.apk`. Ábrelo en el móvil y permite instalar apps de esa
+  fuente cuando Android lo pida. Para actualizar, instala el APK de la versión nueva encima: tus
+  datos se conservan.
 
-Rumbo se actualiza solo: cuando sale una versión nueva, te lo dice y se instala con un clic.
+En el ordenador, Rumbo se actualiza solo: cuando sale una versión nueva, te lo dice y se instala
+con un clic.
 
 ## Empezar
 
@@ -118,7 +122,7 @@ porcentajes, precios y fechas: útil para compartir pantalla.
 
 ## Privacidad
 
-Tus datos se guardan en la carpeta de la app de tu usuario y no se envían a ningún sitio. Rumbo
+Tus datos se guardan en la carpeta de la app de tu usuario (en Android, en el almacenamiento privado de la app) y no se envían a ningún sitio. Rumbo
 solo se conecta a Yahoo Finance para pedir los precios de tus fondos (por su ticker, sin nada que
 te identifique) y a GitHub para ver si hay versiones nuevas.
 

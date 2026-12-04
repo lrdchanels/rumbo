@@ -91,6 +91,37 @@ or automatically a few seconds after start).
 Local builds (`npx tauri build`) don't create updater artifacts and don't need the key; the release
 workflow adds `--config src-tauri/tauri.updater.conf.json`.
 
+## Android
+
+The release workflow also builds a signed APK (64- and 32-bit ARM) and adds it to the draft release
+as `Rumbo_<version>_android.apk`. It is installed by hand (sideload): Android has no updater here,
+so each version is a new APK installed over the previous one, which keeps the data.
+
+**The signing key, once.** Android only installs an update signed with the same key as the
+installed app: losing it means users must uninstall (and lose their data) to update. Create it
+outside the repository and back it up with its password:
+
+```sh
+keytool -genkeypair -v -keystore ~/.android/rumbo.jks -alias rumbo -keyalg RSA -keysize 4096   -validity 36500 -dname "CN=Rumbo"
+gh secret set ANDROID_KEY_BASE64 --env release < <(base64 -w0 ~/.android/rumbo.jks)
+gh secret set ANDROID_KEY_ALIAS --env release --body rumbo
+gh secret set ANDROID_KEY_PASSWORD --env release   # asks for it; the same for the store and the key
+```
+
+(`keytool` comes with the JDK. On Windows without `base64 -w0`:
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\.android\rumbo.jks"))` in PowerShell.)
+
+**Local builds** need the Android SDK and NDK (`ANDROID_HOME`, `NDK_HOME`), JDK 17+ and
+`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`:
+
+```sh
+npx tauri android build --debug --apk --target aarch64   # unsigned debug APK
+npx tauri android dev                                     # on a connected phone or emulator
+```
+
+A signed local release build reads `src-tauri/gen/android/keystore.properties` (`storeFile`,
+`storePassword`, `keyAlias`, `keyPassword`; ignored by git, like `*.jks`).
+
 ## Code signing (optional, recommended for public apps)
 
 Unsigned apps work but show warnings: SmartScreen on Windows, Gatekeeper on macOS (users must
