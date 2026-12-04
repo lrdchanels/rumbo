@@ -43,6 +43,12 @@ describe('csv', () => {
     expect(out).toBe(`${BOM}a;b\r\n"x;y";"he said ""hi"""\r\n1;\r\n`);
   });
 
+  it('keeps text that Excel would run as a formula as text, but not negative numbers', () => {
+    const out = toCsv(['x'], [['=HYPERLINK("http://x")'], ['@SUM(A1)'], ['+1+1'], ['-12,5'], ['-'], [-3]]);
+    const lines = ['x', `"'=HYPERLINK(""http://x"")"`, "'@SUM(A1)", "'+1+1", '-12,5', "'-", '-3'];
+    expect(out).toBe(`${BOM}${lines.join('\r\n')}\r\n`);
+  });
+
   it('writes numbers with a decimal comma', () => {
     expect(csvNumber(1234.5)).toBe('1234,5');
     expect(csvNumber(Number.NaN)).toBe('');

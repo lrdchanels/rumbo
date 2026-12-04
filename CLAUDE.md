@@ -8,7 +8,7 @@ contribution plan, rebalancing and a Spanish tax report. Built from tauri-templa
 calculation layer is a 1:1 port of the original Python app (`cartera.py`), checked against its
 output on real data.
 
-A desktop app for Windows, macOS and Linux: **Tauri 2** (Rust backend) + **TypeScript** (strict,
+A desktop app for Windows, macOS and Linux, and an Android app (sideloaded APK): **Tauri 2** (Rust backend) + **TypeScript** (strict,
 no framework) bundled by **Vite**. The UI is plain DOM rendered with a safe `html` tagged template;
 state lives in JSON documents in the app data folder; everything the UI needs from the system goes
 through one platform layer that also has a browser implementation, so the whole UI runs and is
@@ -28,6 +28,8 @@ npm test                 # unit tests; one: npx vitest run -t "backup"
 npm run e2e              # E2E in Chromium on :14290; debug: npx playwright test --ui
 npm run test:rs          # Rust tests; one: cargo test --manifest-path src-tauri/Cargo.toml <name>
 npm run release -- 0.2.0 # release PR with auto-merge; once merged: npm run release -- 0.2.0 --tag
+npx tauri android dev    # Android on a phone/emulator (needs ANDROID_HOME, NDK_HOME, JDK 17+)
+npx tauri android build --debug --apk --target aarch64   # debug APK
 ```
 
 First `npm run e2e` on a machine: `npx playwright install chromium`.
@@ -66,9 +68,15 @@ src/
   views/             summary, plan, evolution, funds, movements, tax, settings
   styles/            tokens.css (palette, light/dark), base.css (shell), components.css, rumbo.css
 src-tauri/src/
-  main.rs            builder: plugins + generate_handler! (every command listed here)
+  main.rs            desktop entry: calls rumbo_lib::run()
+  lib.rs             run(): plugins (desktop-only ones under #[cfg(desktop)]) + generate_handler!
+                     (every command listed here); mobile_entry_point for Android
   storage.rs         JSON documents in app_data_dir, whitelist ALLOWED, atomic + serialised writes
-  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as; MAX_FILE_BYTES
+  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as; MAX_FILE_BYTES;
+                     reads/writes through tauri-plugin-fs so Android content:// URIs work
+src-tauri/capabilities/  default.json (every platform) + desktop.json (platforms: desktop only)
+src-tauri/gen/android/   Android Studio project from `tauri android init` (committed); release
+                     signing from keystore.properties (never committed, see docs/release.md)
   yahoo.rs           yahoo_history / yahoo_search: browser UA, cookie + crumb retry on 401/403/429,
                      ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
   error.rs           AppError → { kind, message } for the frontend
@@ -109,10 +117,13 @@ a unit test checks they match).
 5. **Calendar dates are integer day numbers** (`lib/dates.ts`), stored as ISO strings only in CSV.
 6. **Persisted shape changes need a migration**: bump `version` in the `Doc` and add
    `migrations[oldVersion]`. Adding a field with a default needs nothing.
-7. **Every Rust command** returns `error::Result<T>`, is listed in `generate_handler!` in `main.rs`,
+7. **Every Rust command** returns `error::Result<T>`, is listed in `generate_handler!` in `lib.rs`,
    and is covered by a `#[cfg(test)]` test for its pure logic.
 8. **Plugin APIs called from TS need a permission** in `src-tauri/capabilities/default.json`.
    Own commands do not.
+   A permission for a desktop-only plugin goes in `capabilities/desktop.json`, and the plugin is
+   registered under `#[cfg(desktop)]` with its crate in the desktop-only dependencies; the UI
+   skips it when `platform.mobile`.
    Keep scopes narrow (e.g. `opener:allow-open-url` only lists the domains the app opens) and
    never add a host to `ALLOWED_HOSTS` or a key to `ALLOWED` "just in case".
 9. Keep `npm run check` green. Don't disable lint rules or add `// @ts-ignore` to get there.

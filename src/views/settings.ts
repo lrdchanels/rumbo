@@ -504,7 +504,7 @@ function general(root: HTMLElement, ctx: ViewContext) {
       ),
     ])}
     ${
-      platform.isApp
+      platform.isApp && !platform.mobile
         ? group([
             switchRow('updates', t('settings.updates'), p.updates),
             switchRow(
@@ -558,12 +558,17 @@ function dataSection(root: HTMLElement) {
         html`<button class="btn" data-action="backup.export">${t('settings.data.backup.export')}</button>
           <button class="btn" data-action="backup.restore">${t('settings.data.backup.restore')}</button>`,
       ),
-      row(
-        t('settings.data.folder.title'),
-        t('settings.data.folder.text'),
-        html`<button class="btn" data-action="folder.data">${t('settings.data.folder.open')}</button>
+      // On a phone the app's private folder cannot be opened in a file manager.
+      ...(platform.mobile
+        ? []
+        : [
+            row(
+              t('settings.data.folder.title'),
+              t('settings.data.folder.text'),
+              html`<button class="btn" data-action="folder.data">${t('settings.data.folder.open')}</button>
           <button class="btn" data-action="folder.logs">${t('settings.data.logs.open')}</button>`,
-      ),
+            ),
+          ]),
     ])}
     ${group([
       row(
@@ -584,7 +589,7 @@ function about(root: HTMLElement) {
       row(
         APP.name,
         html`<span class="version selectable" data-testid="version">…</span>`,
-        platform.isApp
+        platform.isApp && !platform.mobile
           ? html`<button class="btn" data-action="updates.check">${t('settings.about.check')}</button>`
           : '',
       ),

@@ -2,8 +2,10 @@ name: Release
 
 # Pushing a v* tag (`npm run release -- 0.2.0 --tag`, after its release PR is merged) builds the installers
 # for Windows, macOS (universal: Apple Silicon and Intel) and Linux, signs them for the updater and
-# creates a draft GitHub release with them and latest.json. Publish the draft to ship it.
-# Secrets (in the `release` environment): TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD).
+# creates a draft GitHub release with them and latest.json; then adds the signed Android APK to it.
+# Publish the draft to ship it.
+# Secrets (in the `release` environment): TAURI_SIGNING_PRIVATE_KEY (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD);
+# for Android ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (docs/release.md).
 # Optional code signing: see docs/release.md.
 on:
   push:
@@ -71,3 +73,65 @@ jobs:
           prerelease: false
           uploadUpdaterJson: true # renamed from includeUpdaterJson in tauri-action v1
           args: --config src-tauri/tauri.updater.conf.json ${{ matrix.args }}
+
+  android:
+    # After the desktop builds: they create the draft release this job adds the APK to.
+    needs: build
+    permissions:
+      contents: write
+    environment: release
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: src-tauri -> target
+
+      - run: npm ci
+
+      # The runner image has the Android SDK and NDK. The key never leaves the runner.
+      - name: Signing key
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          cd src-tauri/gen/android
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > rumbo.jks
+          {
+            echo "storeFile=rumbo.jks"
+            echo "storePassword=$ANDROID_KEY_PASSWORD"
+            echo "keyAlias=$ANDROID_KEY_ALIAS"
+            echo "keyPassword=$ANDROID_KEY_PASSWORD"
+          } > keystore.properties
+
+      - name: Build the APK (64- and 32-bit ARM phones)
+        # ANDROID_NDK_LATEST_HOME comes with the runner image (not in the `env` context).
+        run: NDK_HOME="$ANDROID_NDK_LATEST_HOME" npx tauri android build --apk --target aarch64 armv7
+
+      - name: Add it to the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          apk="Rumbo_${TAG#v}_android.apk"
+          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk "$apk"
+          gh release upload "$TAG" "$apk" --clobber --repo "$GITHUB_REPOSITORY"

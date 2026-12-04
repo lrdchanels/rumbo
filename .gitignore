@@ -16,3 +16,8 @@ test-results/
 *.pem
 *.p12
 *.pfx
+
+# Android release signing (docs/release.md): never commit the key or its passwords
+*.jks
+*.keystore
+keystore.properties

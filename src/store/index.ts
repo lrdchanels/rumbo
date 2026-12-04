@@ -184,9 +184,24 @@ export const store = {
     return demo;
   },
 
+  /**
+   * Loads every document. One that cannot be read (damaged, or from a newer version) is left at its
+   * defaults and, except the price cache, muted, so no later save overwrites a file that may still be recovered; restore()
+   * or clearing the data unmutes it. Rethrows the first error once the rest are loaded.
+   */
   async load(): Promise<void> {
-    await Promise.all(DOCS.map((d) => d.load()));
+    const results = await Promise.allSettled(DOCS.map((d) => d.load()));
     savedCache = JSON.stringify(priceCache.value);
+    let error: unknown = null;
+    results.forEach((r, i) => {
+      if (r.status === 'fulfilled') return;
+      const d = DOCS[i]!;
+      d.reset();
+      // The price cache is rebuilt from the network: overwriting it loses nothing.
+      if (d !== priceCache) d.muted = true;
+      error ??= r.reason;
+    });
+    if (error) throw error;
   },
 
   reset(): void {

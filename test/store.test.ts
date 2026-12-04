@@ -6,7 +6,7 @@ import { day } from '../src/lib/dates';
 import type { Movement } from '../src/lib/movements';
 import { platform, STORE_KEYS } from '../src/platform';
 import { InvalidBackupError, NewerVersionError, store } from '../src/store';
-import { Doc, mergeDefaults } from '../src/store/doc';
+import { Doc, InvalidDocumentError, mergeDefaults } from '../src/store/doc';
 
 beforeEach(async () => {
   localStorage.clear();
@@ -72,6 +72,24 @@ describe('Doc', () => {
     expect(d.value.name).toBe('');
   });
 
+  it('never saves a value it could not load back', async () => {
+    const d = new Doc<{ n: number }>({
+      key: 'movimientos',
+      version: 1,
+      defaults: () => ({ n: 0 }),
+      validate: (v) => Number.isFinite(v.n),
+    });
+    const write = vi.spyOn(platform, 'write');
+    await expect(
+      d.update((v) => {
+        v.n = Number.NaN;
+      }),
+    ).rejects.toThrow(InvalidDocumentError);
+    expect(d.value.n).toBe(0);
+    expect(write).not.toHaveBeenCalled();
+    write.mockRestore();
+  });
+
   it('refuses data from a newer version', () => {
     expect(() => doc().hydrate({ version: 4, value: {} })).toThrow(NewerVersionError);
   });
@@ -95,6 +113,20 @@ const MOV: Movement = {
   amount: 100,
   transfer: false,
 };
+
+describe('load', () => {
+  it('never overwrites a document it could not read, until a restore', async () => {
+    await platform.write('movimientos', { version: 2, value: { movements: [{ day: 'x' }] } });
+    await expect(store.load()).rejects.toThrow();
+    expect(store.movements.value.movements).toEqual([]);
+    await store.movements.update((d) => {
+      d.movements = [];
+    });
+    expect(await platform.read('movimientos')).toEqual({ version: 2, value: { movements: [{ day: 'x' }] } });
+    await store.restore(store.backup());
+    expect(await platform.read('movimientos')).toEqual({ version: 2, value: { movements: [] } });
+  });
+});
 
 describe('backup', () => {
   it('round-trips every document but the cache', async () => {

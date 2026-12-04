@@ -10,11 +10,11 @@ The UI never calls Tauri directly: everything goes through `src/platform/`.
 ## Own Rust command
 
 1. Put the logic in a plain function in a module under `src-tauri/src/` (new module → `mod x;` in
-   `main.rs`). Unit-test it in `#[cfg(test)] mod tests`.
+   `lib.rs`). Unit-test it in `#[cfg(test)] mod tests`.
 2. Wrap it in `#[tauri::command] pub fn name(...) -> crate::error::Result<T>` (add a variant to
    `AppError` in `error.rs` if none fits; map errors with `AppError::io(...)` for files).
    Blocking or slow work: `async` + `tauri::async_runtime::spawn_blocking`.
-3. Add it to `tauri::generate_handler![...]` in `src-tauri/src/main.rs`.
+3. Add it to `tauri::generate_handler![...]` in `src-tauri/src/lib.rs`.
 4. Add a method to `Platform` in `src/platform/types.ts` with a doc comment.
 5. Implement it in `src/platform/native.ts` with `invoke('name', { camelCaseArgs })` and in
    `src/platform/browser.ts` (JS equivalent, deterministic fake, or a clear error).
@@ -23,7 +23,7 @@ The UI never calls Tauri directly: everything goes through `src/platform/`.
 ## Plugin
 
 1. `npm i @tauri-apps/plugin-<name>`; `cargo add tauri-plugin-<name> --manifest-path src-tauri/Cargo.toml`.
-2. `.plugin(...)` in `main.rs`.
+2. `.plugin(...)` in `lib.rs` (under `#[cfg(desktop)]` if desktop-only).
 3. The narrowest permissions that work in `src-tauri/capabilities/default.json`.
 4. Wrap in the platform layer as above (import the plugin lazily inside `native.ts`).
 

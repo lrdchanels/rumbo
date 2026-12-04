@@ -266,6 +266,67 @@ main > * {
     padding-right: 24px;
   }
 }
+/* Phones: the sidebar becomes a bottom bar of icons (it scrolls sideways when they do not fit),
+   with 44 px touch targets, clear of the system bars (safe areas, Android edge-to-edge). */
+@media (max-width: 640px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+    height: 100dvh;
+  }
+  main {
+    grid-row: 1;
+    padding-top: env(safe-area-inset-top, 0);
+  }
+  main > * {
+    padding-left: max(14px, env(safe-area-inset-left, 0));
+    padding-right: max(14px, env(safe-area-inset-right, 0));
+  }
+  .view {
+    padding-top: 18px;
+  }
+  .sidebar {
+    grid-row: 2;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 4px max(6px, env(safe-area-inset-right, 0)) calc(4px + env(safe-area-inset-bottom, 0))
+      max(6px, env(safe-area-inset-left, 0));
+    border-right: 0;
+    border-top: 1px solid var(--line);
+    background: var(--bg);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .brand {
+    display: none;
+  }
+  .nav,
+  .sidebar-foot {
+    flex-direction: row;
+    gap: 2px;
+    margin-top: 0;
+  }
+  .sidebar-foot {
+    padding-left: 6px;
+    border-left: 1px solid var(--line);
+  }
+  .nav a,
+  .side-btn {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+  .nav a svg,
+  .side-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .toast {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0));
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
