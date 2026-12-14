@@ -505,7 +505,8 @@ td.empty-cell {
 
 .settings {
   display: grid;
-  grid-template-columns: 160px 1fr;
+  /* minmax(0, …): a wide table scrolls in its own box instead of widening the page. */
+  grid-template-columns: 160px minmax(0, 1fr);
   gap: 32px;
   align-items: start;
 }
@@ -540,9 +541,56 @@ td.empty-cell {
 .version {
   color: var(--text-2);
 }
-@media (max-width: 980px) {
+/* ---------- tablets ---------- */
+
+/* A little less padding in table cells, so ten columns fit without scrolling sideways. */
+@media (max-width: 1100px) {
+  td {
+    padding: 0 8px;
+  }
+  th button {
+    padding: 0 8px;
+  }
+  .minor {
+    display: none;
+  }
+}
+/* Touch screens wider than a phone: controls a finger can hit. */
+@media (pointer: coarse) and (min-width: 641px) {
+  .btn,
+  input,
+  select {
+    height: 36px;
+  }
+  .btn.small {
+    height: 32px;
+  }
+  .segmented button {
+    height: 32px;
+  }
+  th button {
+    height: 36px;
+  }
+  td {
+    height: 40px;
+  }
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .settings-nav a {
+    height: 36px;
+  }
+  .isin-chip button {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Settings' sections go on a row above the body, so wide tables keep their width. */
+@media (max-width: 1100px) {
   .settings {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .settings-nav {

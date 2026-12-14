@@ -120,18 +120,25 @@ rellena y el 3 rellena el 2, salvo si la bolsa ha caído más de tu límite. Rum
 traspasos hacen falta para montarlos y de qué fondos, empezando por las clases que superan su
 peso.
 
+El sueldo sube con la inflación mientras quepa en la **tasa máxima** que aceptas en años malos
+(por defecto, la misma que la de retirada); si no cabe, se congela en euros. Y nunca se saca más
+del **tope de retirada** sobre lo que queda (por defecto, un 4,5 %): si el sueldo lo supera, ese
+año baja hasta el tope, así que el capital no se agota nunca.
+
 Después repite tu retirada empezando en **cada año desde 1871** con las rentabilidades reales de
 EE. UU. (datos de Robert Shiller, con la bolsa recortada porque EE. UU. rindió más que el resto
 del mundo). Al llegar al último año, la serie sigue desde 1871, así que todos los periodos tienen
-sus años buenos y malos. Ves en cuántos se agota el dinero, el sueldo mínimo, los años vendiendo
-en caída y el patrimonio que queda, año a año en el peor periodo y en la mediana.
+sus años buenos y malos. Ves en cuántos se agota el dinero (ninguno con el tope), el sueldo
+mínimo, los años con el sueldo congelado, los años vendiendo en caída y el patrimonio que queda,
+año a año en el peor periodo y en la mediana.
 
 <p align="center"><img src="docs/screenshots/fire-historia.png" alt="FIRE: tu plan repetido en cada periodo histórico desde 1871, año a año" width="820"></p>
 
 Por último, compara distintos tamaños de los cubos 1 y 2 y recomienda uno: el que se agota en
-menos periodos y, después, el que deja el sueldo mínimo más alto. Al lado, una cartera **sin
-cubos** con el mismo reparto rebalanceada cada año, para ver si los cubos te aportan algo. Es una
-orientación, no una predicción.
+menos periodos y, después, el que deja el sueldo mínimo más alto, menos años congelado y más
+patrimonio en el peor periodo. Al lado, una cartera **sin cubos** con el mismo reparto
+rebalanceada cada año, para ver si los cubos te aportan algo. Es una orientación, no una
+predicción.
 
 Todas las tablas se pueden ordenar y exportar a CSV (se abre bien en Excel en español).
 
@@ -153,9 +160,10 @@ Todo se configura desde la app, sin tocar ficheros:
 - **Fondos y precios.** El nombre de cada fondo y su ticker de Yahoo, con un buscador que propone
   candidatos con su último precio. Si un fondo no tiene precio en Yahoo, se valora con el precio
   de tus propias operaciones y la app te avisa.
-- **Objetivo FIRE.** Sueldo, tasa de retirada y aportación; los años de cada cubo y cuándo deja
-  de rellenarse; la simulación histórica; la escala del ahorro y el Impuesto sobre el Patrimonio
-  de tu comunidad; y a qué cubo va cada fondo (o una clase entera de una vez).
+- **Objetivo FIRE.** Sueldo, tasa de retirada, tasa máxima en años malos, tope de retirada y
+  aportación; los años de cada cubo y cuándo deja de rellenarse; la simulación histórica; la
+  escala del ahorro y el Impuesto sobre el Patrimonio de tu comunidad; y a qué cubo va cada fondo
+  (o una clase entera de una vez).
 
   <img src="docs/screenshots/ajustes-fire.png" alt="Ajustes del objetivo FIRE" width="820">
 - **Órdenes y benchmark.** Con qué comparar la cartera, las órdenes mínimas, las comisiones de los

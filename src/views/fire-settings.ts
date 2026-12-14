@@ -34,11 +34,14 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
   const suggested = lastMonths.length
     ? Math.max(Math.round(sum(lastMonths) / lastMonths.length / 10) * 10, 0)
     : 0;
-  const value = (k: NumKey) => (k === 'contribution' && !cfg.net && !cfg.contribution ? suggested : cfg[k]);
+  // Drafts of the fields (and of the brackets) survive repaints in the view's state until saved: a
+  // bucket assigned below is saved at once and repaints the form.
+  const s = ctx.state as { fireBrackets?: Bracket[]; fireDraft?: Record<string, string> };
+  const draft = s.fireDraft;
+  const value = (k: NumKey) =>
+    draft?.[k] ?? (k === 'contribution' && !cfg.net && !cfg.contribution ? suggested : cfg[k]);
   const num = (k: NumKey, label: string, step: number, suffix: string, hint = '') => html`
     <label class="field"><span>${label}</span><span class="with-suffix"><input type="number" step="${step}" min="0" data-key="${k}" value="${value(k)}" inputmode="decimal"><i>${suffix}</i></span>${hint ? html`<small>${hint}</small>` : ''}</label>`;
-  // Bracket drafts survive repaints in the view's state until saved.
-  const s = ctx.state as { fireBrackets?: Bracket[] };
   s.fireBrackets ??= cfg.taxBrackets.map((b) => ({ ...b }));
   const brackets = s.fireBrackets;
 
@@ -50,6 +53,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'), t('fire.cfg.net.hint'))}
         ${num('rate', t('fire.cfg.rate'), 0.1, '%', t('fire.cfg.rate.hint'))}
         ${num('ceiling', t('fire.cfg.ceiling'), 0.1, '%', t('fire.cfg.ceiling.hint'))}
+        ${num('maxRate', t('fire.cfg.maxRate'), 0.1, '%', t('fire.cfg.maxRate.hint'))}
         ${num('contribution', t('fire.cfg.contribution'), 50, t('fire.unit.month'), t('fire.cfg.contribution.hint'))}
         ${num('ret', t('fire.cfg.ret'), 0.5, '%', t('fire.cfg.ret.hint'))}
         ${num('inflation', t('fire.cfg.inflation'), 0.1, '%', t('fire.cfg.inflation.hint'))}
@@ -67,7 +71,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
       <div class="fields">
         ${num('horizon', t('fire.cfg.horizon'), 1, t('fire.unit.years'), t('fire.cfg.horizon.hint'))}
         ${num('equityHaircut', t('fire.cfg.equityHaircut'), 0.5, '%', t('fire.cfg.equityHaircut.hint'))}
-        <label class="field"><span>${t('fire.cfg.compareYears')}</span><input class="compare-years" value="${cfg.compareYears.join(', ')}"><small>${t('fire.cfg.compareYears.hint')}</small></label>
+        <label class="field"><span>${t('fire.cfg.compareYears')}</span><input class="compare-years" value="${draft?.compareYears ?? cfg.compareYears.join(', ')}"><small>${t('fire.cfg.compareYears.hint')}</small></label>
       </div>
       <h3 class="sub">${t('fire.cfg.tax')}</h3>
       <p class="note fire-tax-note">${t('fire.cfg.tax.hint')}</p>
@@ -90,6 +94,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         </div>
       </div>
       <div class="fields">
+        ${num('allowance', t('fire.cfg.allowance'), 50, '€', t('fire.cfg.allowance.hint'))}
         ${num('wealthExempt', t('fire.cfg.wealthExempt'), 10000, '€', t('fire.cfg.wealthExempt.hint'))}
         ${num('wealthRate', t('fire.cfg.wealthRate'), 0.05, '%', t('fire.cfg.wealthRate.hint'))}
       </div>
@@ -123,6 +128,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         seg.dataset.seg!.slice(seg.dataset.seg!.indexOf(':') + 1),
       ];
       const b = Number(option.dataset.value) as Bucket;
+      s.fireDraft = readDraft(box);
       const isins = kind === 'class' ? (m.planClasses.find((c) => c.name === id)?.isins ?? []) : [id];
       const before = { ...cfg, buckets: { ...cfg.buckets } };
       await store.config.update((c) => {
@@ -162,6 +168,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         if (m && (!c.fire.start || restart) && c.fire.net > 0) c.fire.start = startPoint(m, c.fire);
       });
       s.fireBrackets = undefined;
+      s.fireDraft = undefined;
       toast(t(restart ? 'fire.cfg.savedRestarted' : 'fire.cfg.saved'));
       // The first goal is saved to be seen: straight to the results.
       if (first && next.net > 0 && m) ctx.navigate('fire');
@@ -175,6 +182,14 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
   });
 }
 
+/** What the fields hold now, as typed. */
+function readDraft(box: HTMLElement): Record<string, string> {
+  const d: Record<string, string> = {};
+  for (const i of box.querySelectorAll<HTMLInputElement>('input[data-key]')) d[i.dataset.key!] = i.value;
+  d.compareYears = box.querySelector<HTMLInputElement>('.compare-years')!.value;
+  return d;
+}
+
 /** The form's values, or the text of what is wrong. */
 function readSettings(box: HTMLElement, cfg: FireConfig, brackets: Bracket[]): FireConfig | string {
   const next: FireConfig = { ...cfg, buckets: { ...cfg.buckets }, taxBrackets: [] };
@@ -184,8 +199,14 @@ function readSettings(box: HTMLElement, cfg: FireConfig, brackets: Bracket[]): F
     (next as unknown as Record<string, number>)[i.dataset.key!] = v;
   }
   next.birthYear = Math.round(next.birthYear);
+  // 0 = unknown; otherwise a real year of birth (an age typed by mistake would make the allowance wrong).
+  if (next.birthYear !== 0 && (next.birthYear < 1900 || next.birthYear > new Date().getFullYear()))
+    return t('fire.cfg.invalidBirthYear');
   next.horizon = Math.min(Math.max(Math.round(next.horizon), 1), 80);
   next.ceiling = Math.max(next.ceiling, next.rate);
+  // The cap is never below the ceiling (the salary would be cut in the years it is meant to freeze).
+  if (next.maxRate >= 100) return t('fire.cfg.invalidMaxRate');
+  if (next.maxRate > 0) next.maxRate = Math.max(next.maxRate, next.ceiling);
   if (next.rate <= 0) return t('fire.cfg.invalid');
   const years = box
     .querySelector<HTMLInputElement>('.compare-years')!

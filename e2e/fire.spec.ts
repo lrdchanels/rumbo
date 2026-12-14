@@ -18,6 +18,10 @@ async function configure(page: Page, values: Record<string, string>) {
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 }
 
+// Each paint of the FIRE view replays every historical period for several bucket sizes (about 1,100
+// withdrawal simulations); these tests repaint it often, so a busy machine needs more than 30 s.
+test.describe.configure({ timeout: 90_000 });
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());
@@ -120,4 +124,22 @@ test('a change of plan measures the pace from today; a change of display does no
   await page.locator('input[data-key="contribution"]').fill('2000');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText(/El ritmo se mide desde hoy porque ha cambiado el plan/)).toBeVisible();
+});
+
+test('a bucket assigned in Settings keeps the fields not saved yet, and a bad year of birth is refused', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.goto('/#settings/fire');
+  // The withdrawal cap is on by default, so the capital never runs out.
+  await expect(page.locator('input[data-key="maxRate"]')).toHaveValue('4.5');
+  await page.locator('input[data-key="net"]').fill('2100');
+  // Assigning a bucket saves at once and repaints the form: the typed salary must survive.
+  await page.locator('[data-seg^="bucket:"] [data-value="1"]').first().click();
+  await expect(page.locator('input[data-key="net"]')).toHaveValue('2100');
+  await page.locator('input[data-key="birthYear"]').fill('35');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(
+    page.getByText('El año de nacimiento debe ser un año entre 1900 y el actual, o 0.'),
+  ).toBeVisible();
 });

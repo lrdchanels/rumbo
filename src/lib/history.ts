@@ -5,8 +5,10 @@
 // A year runs from January to January, as in Shiller's own return series. Equity: price plus the
 // year's dividends, in real terms. Bonds: a 10-year bond bought at par in January and sold as a
 // 9-year bond a year later (the usual reconstruction from the long rate). Cash: the long rate minus
-// one point, at least 0 (the file has no bill rates). Only complete years (January of the next one
-// and every month's dividend known) go in.
+// one point, at least 0 (the file has no bill rates): 0.66 % real a year in 1928–2023 against about
+// 0.3 % for US bills (Damodaran), a little generous, and bucket 1 is small. Only complete years
+// (January of the next one and every month's dividend known) go in. Shiller's prices are monthly
+// averages, which smooth the yearly returns slightly.
 //
 // No imports: scripts/history.mjs runs this file directly with Node to build history-data.ts.
 

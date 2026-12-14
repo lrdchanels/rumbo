@@ -26,6 +26,8 @@ export interface Column<R> {
   csv?: (value: R[keyof R], row: R) => Cell;
   /** Extra CSS class for the cell. */
   cellClass?: (row: R) => string;
+  /** Secondary: hidden on narrow screens (tablets) so the table fits; still exported to CSV. */
+  minor?: boolean;
 }
 
 export interface TableOptions<R> {
@@ -64,7 +66,7 @@ export function table<R extends object>(
     }
     const head = columns.map(
       (c) =>
-        html`<th class="${c.num ? 'num' : ''}" data-key="${c.key}" aria-sort="${sortKey === c.key ? (asc ? 'ascending' : 'descending') : 'none'}"><button type="button">${c.title}</button></th>`,
+        html`<th class="${c.num ? 'num' : ''} ${c.minor ? 'minor' : ''}" data-key="${c.key}" aria-sort="${sortKey === c.key ? (asc ? 'ascending' : 'descending') : 'none'}"><button type="button">${c.title}</button></th>`,
     );
     const body = data.length
       ? data.map(
@@ -72,7 +74,7 @@ export function table<R extends object>(
             html`<tr data-i="${index.get(r)}" class="${opts.onRowClick ? 'clickable' : ''}">${columns.map(
               (c) => {
                 const v = r[c.key];
-                return html`<td class="${c.num ? 'num' : ''} ${c.cellClass ? c.cellClass(r) : ''}">${c.fmt ? c.fmt(v, r) : String(v ?? '')}</td>`;
+                return html`<td class="${c.num ? 'num' : ''} ${c.minor ? 'minor' : ''} ${c.cellClass ? c.cellClass(r) : ''}">${c.fmt ? c.fmt(v, r) : String(v ?? '')}</td>`;
               },
             )}</tr>`,
         )

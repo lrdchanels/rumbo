@@ -267,6 +267,9 @@ export const es = {
   'summary.noPositions': 'No tienes posiciones abiertas.',
   'summary.waterfall.title': 'Qué ha movido tu cartera',
   'summary.portfolio': 'Cartera',
+  'summary.map.hidden': 'No caben enteros en el mapa: {funds}.',
+  'summary.map.enlarged':
+    'Los fondos de menos del {share} se dibujan algo mayores para que se puedan leer; sus cifras son las reales.',
   'summary.closedFunds': 'Fondos cerrados',
   'summary.rest': 'Resto ({count})',
   'summary.start': 'Al inicio',
@@ -326,6 +329,11 @@ export const es = {
     one: '{classes} es fija: el fondo lo eliges tú y no se rebalancea.',
     other: '{classes} son fijas: el fondo lo eliges tú y no se rebalancean.',
   },
+  'plan.foot.fire': {
+    one: '{classes} está entera en los cubos 1 o 2 de FIRE: sale del plan y su peso se reparte entre las demás clases según sus objetivos.',
+    other:
+      '{classes} están enteras en los cubos 1 o 2 de FIRE: salen del plan y su peso se reparte entre las demás clases según sus objetivos.',
+  },
   'plan.foot.waiting': {
     one: '{classes} no llega a la orden mínima de ETF ({min}) o a una participación entera: su parte va a los fondos este mes y lo que falta se acumula.',
     other:
@@ -347,6 +355,8 @@ export const es = {
   'plan.rebalance.title': 'Rebalanceo',
   'plan.rebalance.transfers':
     'Con la aportación de este mes, haz también estos traspasos entre fondos. No tributan y devuelven el plan a su objetivo en pocas órdenes.',
+  'plan.rebalance.byContribution':
+    'Con la aportación de este mes los fondos vuelven a banda: no hace falta traspasar.',
   'plan.rebalance.inBand': 'Todo está en banda: este mes no hace falta traspasar.',
   'plan.rebalance.fundsInBand': 'Los fondos están en banda.',
   'plan.rebalance.noDonor':
@@ -379,6 +389,7 @@ export const es = {
 
   'evo.title': 'Tu cartera en el tiempo',
   'evo.sub': 'Arrastra sobre una gráfica para moverte; con Ctrl y la rueda, zoom.',
+  'evo.subTouch': 'Arrastra sobre una gráfica para moverte; pellizca para hacer zoom.',
   'evo.period.year': 'En el año',
   'evo.period.1y': '1 año',
   'evo.period.3y': '3 años',
@@ -715,7 +726,7 @@ export const es = {
   'fire.moves.fromBonds':
     'El cubo 1 se recarga desde el cubo 2, empezando por el fondo con menos plusvalía, y el cubo 3 repone lo que sale del cubo 2.',
   'fire.moves.deep':
-    'El cubo 3 está un {drop} por debajo de su máximo, más que tu límite: este año no se vende para rellenar el cubo 2.',
+    'El cubo 3 está un {drop} por debajo de su máximo en euros, más que tu límite: este año no se vende para rellenar el cubo 2. La simulación mide la caída descontando la inflación, así que allí salta antes.',
   'fire.moves.never': 'Cuando la proyección alcance el objetivo, aquí verás los traspasos.',
   'fire.moves.none': 'Tus cubos 1 y 2 ya cubren los años objetivo.',
   'fire.moves.future':
@@ -723,7 +734,7 @@ export const es = {
   'fire.moves.art94':
     'Un traspaso entre fondos no tributa (art. 94 LIRPF): el fondo de destino hereda el coste y la fecha de los lotes más antiguos, y esa plusvalía tributa cuando retiras.',
   'fire.moves.etf': 'Los ETF no admiten traspasos: sacar dinero de ellos es una venta y tributa ese año.',
-  'fire.moves.noDest': 'Aún no hay fondo en el cubo 1 o en el 2: asígnalo abajo, en la configuración.',
+  'fire.moves.noDest': 'Aún no hay fondo en el cubo 1 o en el 2: asígnalo en Ajustes › FIRE.',
   'fire.moves.bonds':
     'Para el cubo 2, renta fija de calidad de duración corta o media (unos 3–5 años), acorde con un dinero que se gastará en los próximos años.',
   'fire.moves.plan':
@@ -734,10 +745,14 @@ export const es = {
   'fire.robust.title': 'Tu plan en la historia',
   'fire.robust.sub':
     'Tu retirada repetida empezando en cada año de {from} a {to} ({periods} periodos de {years} años), con las rentabilidades reales de EE. UU. (Shiller) y la bolsa recortada {haircut} puntos al año. Al llegar a {to}, la serie sigue desde {from}, así que todos los periodos tienen sus años buenos y malos. En euros de hoy.',
+  'fire.robust.etf':
+    'Tienes ETF en los cubos 2 o 3. La simulación trata cada recarga como un traspaso sin impuestos; con un ETF es una venta que tributa ese año, así que el resultado real será algo peor.',
   'fire.robust.never': 'La simulación de la retirada aparece cuando la proyección alcanza el objetivo.',
   'fire.hist.depleted': 'Periodos en que se agota',
   'fire.hist.depleted.value': '{count} de {periods}',
   'fire.hist.depleted.note': 'El capital deja de pagar el sueldo',
+  'fire.hist.depleted.capped': 'Con el tope del {cap} % no puede agotarse: si hace falta, baja el sueldo',
+  'fire.hist.cut': 'Media por periodo; {cut} con el sueldo recortado en euros',
   'fire.hist.minSalary': 'Sueldo mínimo',
   'fire.hist.minSalary.note': 'Real, en el peor año de todos (objetivo: {net})',
   'fire.hist.frozen': 'Años con el sueldo congelado',
@@ -773,6 +788,8 @@ export const es = {
   'fire.sim.covered': 'Años en cubos 1 y 2',
   'fire.sim.rules':
     'Reglas: el gasto sale del cubo 1 y el cubo 2 lo rellena cada año. El cubo 3 rellena el 2 solo si no está más de un {limit} % por debajo de su máximo; en una caída así solo vende si el cubo 2 se ha agotado, y lo justo para el cubo 1. El sueldo mantiene su valor real mientras quepa en el {ceiling} %; si no cabe, se congela y nunca baja en euros. El objetivo se calcula al {rate} %.',
+  'fire.sim.rules.cap':
+    'Reglas: el gasto sale del cubo 1 y el cubo 2 lo rellena cada año. El cubo 3 rellena el 2 solo si no está más de un {limit} % por debajo de su máximo; en una caída así solo vende si el cubo 2 se ha agotado, y lo justo para el cubo 1. El sueldo mantiene su valor real mientras quepa en el {ceiling} %; si no cabe, se congela, y solo baja en euros si pasaría del {cap} % de lo que queda: así el capital no se agota nunca. El objetivo se calcula al {rate} %.',
   'fire.age': '{age} años',
   'fire.yearN': 'Año {n}',
   'fire.cmp.title': 'Tamaño de los cubos defensivos',
@@ -804,6 +821,9 @@ export const es = {
     'Parte del capital que retiras el primer año; con el sueldo, fija el capital objetivo.',
   'fire.cfg.ceiling': 'Tasa máxima en años malos',
   'fire.cfg.ceiling.hint': 'Si el sueldo supera esta parte del capital, deja de subir con la inflación.',
+  'fire.cfg.maxRate': 'Tope de retirada',
+  'fire.cfg.maxRate.hint':
+    'Nunca se saca más de esta parte de lo que queda: si el sueldo la supera, baja ese año. Así el capital no se agota nunca. 0 para no usarlo (el sueldo no baja en euros, pero el capital puede agotarse).',
   'fire.cfg.contribution': 'Aportación',
   'fire.cfg.contribution.hint': 'Lo que aportas cada mes hasta llegar; sube cada año con la inflación.',
   'fire.cfg.ret': 'Rentabilidad del cubo 3',
@@ -811,7 +831,8 @@ export const es = {
   'fire.cfg.inflation': 'Inflación',
   'fire.cfg.inflation.hint': 'Anual; sirve para pasar los importes futuros a euros de hoy.',
   'fire.cfg.birthYear': 'Año de nacimiento',
-  'fire.cfg.birthYear.hint': 'Para ver tu edad al llegar y acotar el horizonte; 0 para no usarlo.',
+  'fire.cfg.birthYear.hint':
+    'Para ver tu edad al llegar, acotar el horizonte a los 100 años y subir el mínimo personal a los 65 y 75; 0 para no usarlo.',
   'fire.cfg.buckets': 'Cubos y retirada',
   'fire.cfg.cashYears': 'Cubo 1: liquidez',
   'fire.cfg.cashYears.hint': 'Años de sueldo bruto en efectivo para los gastos del día a día.',
@@ -843,6 +864,9 @@ export const es = {
   'fire.cfg.bracket.reset': 'Restablecer la escala estatal',
   'fire.cfg.wealthExempt': 'Patrimonio exento',
   'fire.cfg.wealthExempt.hint': 'El mínimo exento del Impuesto sobre el Patrimonio en tu comunidad.',
+  'fire.cfg.allowance': 'Mínimo personal',
+  'fire.cfg.allowance.hint':
+    'Sin otras rentas, tributa al 0 % en la base del ahorro (5.550 € estatal). Con tu año de nacimiento sube solo a los 65 y a los 75 años.',
   'fire.cfg.wealthRate': 'Tipo medio del Patrimonio',
   'fire.cfg.wealthRate.hint': 'Tipo medio sobre lo que supera el mínimo exento; 0 si no pagas.',
   'fire.cfg.assign': 'Qué fondo va a cada cubo',
@@ -855,6 +879,8 @@ export const es = {
   'fire.cfg.saved': 'Plan FIRE guardado.',
   'fire.cfg.savedRestarted': 'Plan FIRE guardado. El ritmo se mide desde hoy porque ha cambiado el plan.',
   'fire.cfg.invalid': 'Revisa los valores: deben ser números positivos.',
+  'fire.cfg.invalidMaxRate': 'El tope de retirada debe ser 0 o menor que el 100 %.',
+  'fire.cfg.invalidBirthYear': 'El año de nacimiento debe ser un año entre 1900 y el actual, o 0.',
   'fire.unit.month': '€/mes',
   'fire.unit.years': 'años',
   'backup.fileName': 'rumbo-copia-{date}.json',

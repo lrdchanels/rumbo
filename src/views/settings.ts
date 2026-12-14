@@ -319,7 +319,7 @@ function fundsSection(root: HTMLElement, ctx: ViewContext) {
   root.innerHTML = String(html`
     ${section(t('settings.funds'), t('settings.funds.sub'))}
     <div class="table-box"><div class="table-scroll"><table class="editable">
-      <thead><tr><th>${t('col.fund')}</th><th>${t('settings.funds.ticker')}</th><th>${t('settings.funds.prices')}</th><th class="num">${t('settings.funds.lastData')}</th><th></th></tr></thead>
+      <thead><tr><th>${t('col.fund')}</th><th>${t('settings.funds.ticker')}</th><th>${t('settings.funds.prices')}</th><th class="num minor">${t('settings.funds.lastData')}</th><th></th></tr></thead>
       <tbody>${isins.map((isin) => {
         const r = resolved.get(isin);
         const f = draft[isin] ?? { ticker: '', name: '' };
@@ -329,7 +329,7 @@ function fundsSection(root: HTMLElement, ctx: ViewContext) {
           <td><input class="fund-name" data-field="name" value="${f.name}" placeholder="${name(isin)}"><small class="isin">${isin}${r && !r.open ? `, ${t('settings.funds.closed')}` : ''}</small></td>
           <td><input class="ticker" data-field="ticker" value="${f.ticker}" placeholder="${r?.ticker ?? t('settings.funds.auto')}" size="14"></td>
           <td class="${r?.open && r.source !== 'yahoo' ? 'down' : ''}">${r ? SOURCE[r.source] : '—'}${r?.currency && r.currency !== 'EUR' ? t('settings.funds.inCurrency', { currency: r.currency }) : ''}</td>
-          <td class="num ${old ? 'down' : ''}">${r?.lastData ? date(r.lastData) : '—'}</td>
+          <td class="num minor ${old ? 'down' : ''}">${r?.lastData ? date(r.lastData) : '—'}</td>
           <td><button class="btn small" data-do="search">${t('settings.funds.search')}</button></td>
         </tr>
         <tr class="candidates" data-for="${isin}" hidden><td colspan="5"></td></tr>`;

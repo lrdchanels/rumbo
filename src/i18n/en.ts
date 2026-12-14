@@ -262,6 +262,9 @@ export const en: Messages = {
   'summary.noPositions': 'You have no open positions.',
   'summary.waterfall.title': 'What moved your portfolio',
   'summary.portfolio': 'Portfolio',
+  'summary.map.hidden': 'Too small to read on the map: {funds}.',
+  'summary.map.enlarged':
+    'Funds under {share} are drawn somewhat larger so they can be read; their figures are the real ones.',
   'summary.closedFunds': 'Closed funds',
   'summary.rest': 'Rest ({count})',
   'summary.start': 'At the start',
@@ -322,6 +325,11 @@ export const en: Messages = {
     one: '{classes} is fixed: you choose the fund and it is not rebalanced.',
     other: '{classes} are fixed: you choose the fund and they are not rebalanced.',
   },
+  'plan.foot.fire': {
+    one: '{classes} is wholly in FIRE bucket 1 or 2: it leaves the plan and its weight is shared among the other classes by their targets.',
+    other:
+      '{classes} are wholly in FIRE bucket 1 or 2: they leave the plan and their weight is shared among the other classes by their targets.',
+  },
   'plan.foot.waiting': {
     one: '{classes} does not reach the minimum ETF order ({min}) or one whole unit: its share goes to the funds this month and what is missing accumulates.',
     other:
@@ -343,6 +351,8 @@ export const en: Messages = {
   'plan.rebalance.title': 'Rebalancing',
   'plan.rebalance.transfers':
     'With this month’s contribution, also make these transfers between funds. They are not taxed and bring the plan back to target in few orders.',
+  'plan.rebalance.byContribution':
+    "With this month's contribution the funds are back in band: no transfers needed.",
   'plan.rebalance.inBand': 'Everything is in band: no transfers needed this month.',
   'plan.rebalance.fundsInBand': 'The funds are in band.',
   'plan.rebalance.noDonor':
@@ -375,6 +385,7 @@ export const en: Messages = {
 
   'evo.title': 'Your portfolio over time',
   'evo.sub': 'Drag on a chart to move around; Ctrl and the wheel to zoom.',
+  'evo.subTouch': 'Drag on a chart to move around; pinch to zoom.',
   'evo.period.year': 'Year to date',
   'evo.period.1y': '1 year',
   'evo.period.3y': '3 years',
@@ -711,7 +722,7 @@ export const en: Messages = {
   'fire.moves.fromBonds':
     'Bucket 1 is refilled from bucket 2, starting with the fund with the smallest gain, and bucket 3 replaces what leaves bucket 2.',
   'fire.moves.deep':
-    'Bucket 3 is {drop} below its peak, more than your limit: this year nothing is sold to refill bucket 2.',
+    'Bucket 3 is {drop} below its peak in euros, more than your limit: this year nothing is sold to refill bucket 2. The simulation measures the fall net of inflation, so there it triggers sooner.',
   'fire.moves.never': 'When the projection reaches the goal, the transfers will show here.',
   'fire.moves.none': 'Your buckets 1 and 2 already cover the target years.',
   'fire.moves.future':
@@ -719,7 +730,7 @@ export const en: Messages = {
   'fire.moves.art94':
     'A transfer between funds is not taxed in Spain (art. 94 LIRPF): the destination inherits the cost and date of the oldest lots, and that gain is taxed when you withdraw.',
   'fire.moves.etf': 'ETFs cannot be transferred: taking money out of them is a sale, taxed that year.',
-  'fire.moves.noDest': 'There is no fund in bucket 1 or 2 yet: assign one below, in the settings.',
+  'fire.moves.noDest': 'There is no fund in bucket 1 or 2 yet: assign one in Settings › FIRE.',
   'fire.moves.bonds':
     'For bucket 2, quality bonds of short or medium duration (about 3–5 years), in line with money to be spent in the coming years.',
   'fire.moves.plan':
@@ -730,10 +741,14 @@ export const en: Messages = {
   'fire.robust.title': 'Your plan through history',
   'fire.robust.sub':
     'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the real US returns (Shiller) and equity cut by {haircut} points a year. Past {to}, the record goes on from {from}, so every period has its good and bad years. In today’s euros.',
+  'fire.robust.etf':
+    'You hold ETFs in bucket 2 or 3. The simulation treats every refill as a tax-free transfer; with an ETF it is a sale taxed that year, so the real outcome will be somewhat worse.',
   'fire.robust.never': 'The withdrawal simulation shows once the projection reaches the goal.',
   'fire.hist.depleted': 'Periods that run out',
   'fire.hist.depleted.value': '{count} of {periods}',
   'fire.hist.depleted.note': 'The capital stops paying the salary',
+  'fire.hist.depleted.capped': 'With the {cap} % cap it cannot run out: the salary falls if needed',
+  'fire.hist.cut': 'Mean per period; {cut} with the salary cut in euros',
   'fire.hist.minSalary': 'Lowest salary',
   'fire.hist.minSalary.note': 'Real, in the worst year of all (goal: {net})',
   'fire.hist.frozen': 'Years with a frozen salary',
@@ -768,6 +783,8 @@ export const en: Messages = {
   'fire.sim.covered': 'Years in buckets 1 and 2',
   'fire.sim.rules':
     'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes and never falls in euros. The goal is worked out at {rate} %.',
+  'fire.sim.rules.cap':
+    'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes, and it only falls in euros if it would take more than {cap} % of what is left: so the capital never runs out. The goal is worked out at {rate} %.',
   'fire.age': 'Age {age}',
   'fire.yearN': 'Year {n}',
   'fire.cmp.title': 'Size of the defensive buckets',
@@ -799,6 +816,9 @@ export const en: Messages = {
   'fire.cfg.ceiling': 'Maximum rate in bad years',
   'fire.cfg.ceiling.hint':
     'If the salary goes above this share of the capital, it stops rising with inflation.',
+  'fire.cfg.maxRate': 'Withdrawal cap',
+  'fire.cfg.maxRate.hint':
+    'Never more than this share of what is left is taken: if the salary goes above it, it falls that year. So the capital never runs out. 0 to leave it out (the salary never falls in euros, but the capital can run out).',
   'fire.cfg.contribution': 'Contribution',
   'fire.cfg.contribution.hint': 'What you add each month until the goal; it rises every year with inflation.',
   'fire.cfg.ret': 'Return of bucket 3',
@@ -806,7 +826,8 @@ export const en: Messages = {
   'fire.cfg.inflation': 'Inflation',
   'fire.cfg.inflation.hint': 'Yearly; used to show future amounts in today’s euros.',
   'fire.cfg.birthYear': 'Year of birth',
-  'fire.cfg.birthYear.hint': 'To show your age at the goal and cap the horizon; 0 to leave it out.',
+  'fire.cfg.birthYear.hint':
+    'To show your age at the goal, end the horizon at 100 and raise the personal allowance at 65 and 75; 0 to leave it out.',
   'fire.cfg.buckets': 'Buckets and withdrawal',
   'fire.cfg.cashYears': 'Bucket 1: cash',
   'fire.cfg.cashYears.hint': 'Years of gross salary in cash for everyday spending.',
@@ -838,6 +859,9 @@ export const en: Messages = {
   'fire.cfg.bracket.reset': 'Restore the state scale',
   'fire.cfg.wealthExempt': 'Wealth tax exemption',
   'fire.cfg.wealthExempt.hint': 'The wealth tax allowance in your region.',
+  'fire.cfg.allowance': 'Personal allowance',
+  'fire.cfg.allowance.hint':
+    'With no other income it is taxed at 0 % in the savings base (5,550 € state). With your year of birth it rises at 65 and 75.',
   'fire.cfg.wealthRate': 'Average wealth tax rate',
   'fire.cfg.wealthRate.hint': 'Average rate on what goes over the allowance; 0 if you pay none.',
   'fire.cfg.assign': 'Which fund goes in each bucket',
@@ -850,6 +874,8 @@ export const en: Messages = {
   'fire.cfg.saved': 'FIRE plan saved.',
   'fire.cfg.savedRestarted': 'FIRE plan saved. The pace is measured from today because the plan changed.',
   'fire.cfg.invalid': 'Check the values: they must be positive numbers.',
+  'fire.cfg.invalidMaxRate': 'The withdrawal cap must be 0 or under 100 %.',
+  'fire.cfg.invalidBirthYear': 'The year of birth must be a year between 1900 and this one, or 0.',
   'fire.unit.month': '€/month',
   'fire.unit.years': 'years',
   'backup.fileName': 'rumbo-backup-{date}.json',

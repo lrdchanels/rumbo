@@ -150,18 +150,22 @@ a unit test checks they match).
   or 1 year (funds). Orientative only.
 - FIRE (`lib/fire.ts`, `config.fire`): three buckets, 1 cash, 2 bonds, 3 equity (by default every
   fund is in 3; 0 = outside). Buckets 1 and 2 are sized in years of gross withdrawal, not in % of
-  capital, and are left out of the plan weights (`weightsByClass(…, exclude)`), so the plan measures
-  bucket 3. Withdrawal taxes use the FIFO lots of `taxReport().open` (cost inherited through
-  transfers), the configurable savings scale and an optional wealth tax with its joint limit;
+  capital, and are left out of the plan weights (`weightsByClass(…, exclude)`; a class wholly outside
+  leaves the plan and the others are scaled back to 100 %), so the plan measures bucket 3. Withdrawal taxes use the FIFO lots of `taxReport().open` (cost inherited through
+  transfers), the configurable savings scale, the personal allowance (taxed at zero with no other
+  income, raised at 65 and 75 when the year of birth is known) and an optional wealth tax with its joint limit;
   accumulation is monthly and nominal (each lot at its bucket's return), shown in today's euros.
   The withdrawal phase is yearly over a path of real returns: the configured ones or every period
   of the record (Shiller's US data since 1871, read as a circle past its last year so no period is padded with a flat mean; equity cut by a configurable haircut): the bundled
   `lib/history-data.ts`, or a newer one downloaded from the FIRE view (store key `historia`) that
   passes `checkHistory`. Tax limits are fixed in euros, so `atGoal` deflates them to the goal.
   Wealth tax pays 20 % of its quota (joint limit, art. 31 LIP). Bucket 3 refills 2 only outside a deep drawdown unless bucket 2 is spent;
-  the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and never falls
-  in euros. The recommended bucket size runs out in the fewest periods, then has the highest lowest salary,
-  the fewest frozen years and the most real wealth in the worst one. A fixed portfolio with the same
+  the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and does not fall
+  in euros, unless it would take more than `maxRate` of the capital left (default 4.5 %; 0 = off):
+  then it is cut to that, so with the cap the capital can never run out. The recommended bucket size runs out in the fewest periods, then has the highest lowest salary,
+  the fewest frozen years and the most real wealth in the worst one (lowest salaries less than 1 % apart
+  are a tie). `test/fire.test.ts` checks the engine against the published safe rate (~3.7 % for 50/50 over
+  30 years on Shiller's record, the 1966 retiree the worst). A fixed portfolio with the same
   parts, rebalanced yearly (`fixedMix`), is shown as the baseline the buckets must beat.
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
