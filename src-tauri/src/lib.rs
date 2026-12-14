@@ -3,6 +3,7 @@
 
 mod error;
 mod files;
+mod history;
 mod storage;
 mod yahoo;
 
@@ -63,6 +64,7 @@ pub fn run() {
             files::save_as,
             yahoo::yahoo_history,
             yahoo::yahoo_search,
+            history::history_csv,
         ])
         .setup(|app| {
             log::info!(

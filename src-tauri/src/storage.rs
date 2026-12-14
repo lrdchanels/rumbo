@@ -13,7 +13,13 @@ use tauri::{AppHandle, Manager, State};
 /// The only documents the frontend may read or write. Keep in sync with STORE_KEYS in
 /// src/platform/types.ts (test/store.test.ts checks it).
 /// The names are the files of Rumbo 0.2 (Spanish), kept so existing data loads in place.
-pub const ALLOWED: &[&str] = &["config", "movimientos", "precios_operaciones", "cache_precios"];
+pub const ALLOWED: &[&str] = &[
+    "config",
+    "movimientos",
+    "precios_operaciones",
+    "cache_precios",
+    "historia",
+];
 
 /// Held while writing or deleting documents.
 #[derive(Default)]

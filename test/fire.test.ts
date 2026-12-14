@@ -1,15 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { day } from '../src/lib/dates';
 import {
   accumulate,
+  atGoal,
   bucketMoves,
   compareSizes,
   fireDefaults,
   gainFor,
   grossFor,
-  HISTORY_YEARS,
   historicalPath,
   history,
+  historyStarts,
   type Lot,
   lotsOf,
   netFor,
@@ -26,7 +28,8 @@ import {
   wealthTax,
   withdrawalPhase,
 } from '../src/lib/fire';
-import { HISTORY } from '../src/lib/history';
+import { checkHistory, HISTORY_URL, type HistoryData, newerHistory, parseShiller } from '../src/lib/history';
+import { BUNDLED_HISTORY as HISTORY } from '../src/lib/history-data';
 import { normalise } from '../src/lib/movements';
 import { OUTSIDE_PLAN, planClasses, weightsByClass } from '../src/lib/plan';
 import { taxReport } from '../src/lib/tax';
@@ -81,16 +84,15 @@ describe('FIRE: tax of withdrawals', () => {
     expect(gainFor(lots, 1500)).toBeCloseTo(1000);
   });
 
-  it('wealth tax: exemption, joint limit with income tax and its 20 % minimum', () => {
+  it('wealth tax: exemption and the 20 % left by the joint limit', () => {
     const w: Tax = { ...T, wealthRate: 0.01 };
-    expect(wealthTax(600_000, 10_000, 1980, w)).toBe(0);
-    // 1 % of 300 000 = 3000; the limit is 60 % of the gain minus income tax.
-    expect(wealthTax(1_000_000, 100_000, 21_000, w)).toBeCloseTo(3000);
-    expect(wealthTax(1_000_000, 5000, 950, w)).toBeCloseTo(3000 - 950);
-    expect(wealthTax(1_000_000, 1000, 190, w)).toBeCloseTo(600);
-    // Paying it takes a larger gross, so a larger goal.
+    expect(wealthTax(600_000, w)).toBe(0);
+    // 1 % of 300 000 = 3000, cut by 80 %.
+    expect(wealthTax(1_000_000, w)).toBeCloseTo(600);
+    expect(wealthTax(1_000_000, T)).toBe(0);
+    // Paying it takes a larger gross, so a larger goal: 600 € more net at a marginal 10.5 %.
     const lots = [lot(500_000, 1_000_000)];
-    expect(grossFor(18_000, lots, w)).toBeGreaterThan(grossFor(18_000, lots, T) + 1000);
+    expect(grossFor(18_000, lots, w)).toBeCloseTo((17_880 + 600) / 0.895, 2);
   });
 });
 
@@ -171,10 +173,11 @@ describe('FIRE: buckets', () => {
 
 describe('FIRE: the historical record', () => {
   it('has every year from 1871 with the known long-run returns', () => {
+    const years = HISTORY.equity.length;
     expect(HISTORY.from).toBe(1871);
-    expect(HISTORY_YEARS).toBeGreaterThanOrEqual(155);
-    for (const k of ['equity', 'bonds', 'cash', 'inflation'] as const)
-      expect(HISTORY[k].length).toBe(HISTORY_YEARS);
+    expect(years).toBeGreaterThanOrEqual(155);
+    for (const k of ['equity', 'bonds', 'cash', 'inflation'] as const) expect(HISTORY[k].length).toBe(years);
+    expect(historyStarts(HISTORY).length).toBe(years - 9);
     const geo = (xs: readonly number[]) =>
       Math.exp(xs.reduce((s, x) => s + Math.log(1 + x), 0) / xs.length) - 1;
     expect(geo(HISTORY.equity)).toBeGreaterThan(0.06);
@@ -191,6 +194,113 @@ describe('FIRE: the historical record', () => {
     const path = historicalPath(p, 2020, 30);
     expect(path.equity[0]!).toBeCloseTo(HISTORY.equity[2020 - 1871]! - 0.015);
     expect(path.equity[29]!).toBeCloseTo(path.equity[28]!);
+  });
+});
+
+describe('FIRE: audit (independent checks)', () => {
+  it('a gross withdrawal computed by hand: 19 % on the first 6000 € of gain, 21 % after', () => {
+    // Half of every euro is gain: net = g − (1140 + 0.21 (g/2 − 6000)) ⇒ g = 17 880 / 0.895.
+    const g = 17_880 / 0.895;
+    expect(grossFor(18_000, [lot(500_000, 1_000_000)], T)).toBeCloseTo(g, 2);
+    expect(savingsTax(g / 2, B)).toBeCloseTo(g - 18_000, 2);
+  });
+
+  it('keeps every euro: without returns, inflation or tax the capital falls exactly by the salary', () => {
+    const p = params({ ret: 0, inflation: 0, cashReturn: 0, bondReturn: 0, cashYears: 2, bondYears: 6 });
+    const flat = { ...p, brackets: [{ upTo: null, rate: 0 }], horizon: 20 };
+    const w = withdrawalPhase([lot(1_000_000, 1_000_000)], flat);
+    expect(w.depleted).toBeNull();
+    w.years.forEach((y, i) => {
+      expect(y.salary).toBeCloseTo(18_000, 6);
+      expect(y.tax).toBeCloseTo(0, 6);
+      expect(y.cash).toBeCloseTo(36_000, 6);
+      expect(y.bonds).toBeCloseTo(108_000, 6);
+      expect(y.cash + y.bonds + y.equity).toBeCloseTo(1_000_000 - 18_000 * i, 6);
+    });
+    expect(w.wealthAt(20)).toBeCloseTo(1_000_000 - 18_000 * 20, 6);
+    expect(w.soldLow).toBe(0);
+    expect(w.frozen).toBe(0);
+  });
+
+  it('tax limits are fixed in euros: at the goal they are worth less in today’s euros', () => {
+    const p = params({ inflation: 2, wealthExempt: 700_000 });
+    const q = atGoal(p, 120);
+    const k = 1.02 ** 10;
+    expect(q.brackets[0]!.upTo).toBeCloseTo(6000 / k, 6);
+    expect(q.brackets.at(-1)!.upTo).toBeNull();
+    expect(q.wealthExempt).toBeCloseTo(700_000 / k, 6);
+    expect(atGoal(p, 0).brackets).toEqual(p.brackets);
+  });
+
+  it('sorts a scale restored out of order', () => {
+    const p = params({ taxBrackets: [...B].reverse() });
+    expect(p.brackets).toEqual(B);
+  });
+
+  it('never recommends a size that runs out when another does not', () => {
+    const row = (total: number, depleted: number, worst: number) =>
+      ({ total, depleted, worst }) as Parameters<typeof recommendedSize>[0][number];
+    expect(recommendedSize([row(4, 1, 5e6), row(6, 0, 1e6), row(8, 0, 2e6)])).toBe(8);
+    expect(recommendedSize([row(4, 0, 1e6), row(6, 0, 1e6)])).toBe(4);
+    expect(recommendedSize([])).toBeNull();
+  });
+});
+
+describe('FIRE: the record download', () => {
+  const csv = readFileSync('test/fixtures/shiller.csv', 'utf8');
+  type Mutable = { from: number } & Record<'equity' | 'bonds' | 'cash' | 'inflation', number[]>;
+  const copy = (h: HistoryData): Mutable => ({
+    from: h.from,
+    equity: [...h.equity],
+    bonds: [...h.bonds],
+    cash: [...h.cash],
+    inflation: [...h.inflation],
+  });
+  const longer = (h: HistoryData): Mutable => {
+    const n = copy(h);
+    n.equity.push(0.05);
+    n.bonds.push(0.02);
+    n.cash.push(0.01);
+    n.inflation.push(0.02);
+    return n;
+  };
+
+  it('the bundled data is exactly what the parser makes of the CSV', () => {
+    expect(parseShiller(csv)).toEqual(HISTORY);
+  });
+
+  it('accepts a newer record and rejects anything doubtful', () => {
+    expect(checkHistory(longer(HISTORY), HISTORY)).toBeNull();
+    expect(newerHistory(HISTORY, longer(HISTORY)).equity.length).toBe(HISTORY.equity.length + 1);
+    const bad = (f: (h: Mutable) => void) => {
+      const h = longer(HISTORY);
+      f(h);
+      return checkHistory(h, HISTORY);
+    };
+    expect(bad((h) => (h.from = 1872))).toBe('start');
+    expect(bad((h) => h.cash.pop())).toBe('shape');
+    expect(checkHistory(HISTORY, longer(HISTORY))).toBe('short');
+    expect(bad((h) => (h.equity[3] = Number.NaN))).toBe('values');
+    expect(bad((h) => (h.equity[3] = 2))).toBe('values');
+    expect(bad((h) => (h.inflation[50]! += 0.05))).toBe('changed');
+    expect(bad((h) => (h.equity = h.equity.map((x) => x - 0.03)))).toBe('changed');
+    // The last years may be revised, but not the long-run means.
+    const n = HISTORY.equity.length;
+    expect(bad((h) => (h.equity[n - 1]! += 0.05))).toBeNull();
+    expect(newerHistory(HISTORY, null)).toBe(HISTORY);
+    const broken = longer(HISTORY);
+    broken.bonds[10] = Number.POSITIVE_INFINITY;
+    expect(newerHistory(HISTORY, broken)).toBe(HISTORY);
+    expect(newerHistory(HISTORY, HISTORY)).toBe(HISTORY);
+  });
+
+  it('rejects what is not the Shiller table', () => {
+    expect(() => parseShiller('a,b\n1,2')).toThrow();
+  });
+
+  it('the app and Rust download the same fixed URL', () => {
+    const rs = readFileSync('src-tauri/src/history.rs', 'utf8');
+    expect(rs.match(/HISTORY_URL: &str =\s*"([^"]+)"/)?.[1]).toBe(HISTORY_URL);
   });
 });
 

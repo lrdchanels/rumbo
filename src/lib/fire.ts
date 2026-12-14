@@ -11,14 +11,16 @@
 //  - The goal is reached the first month in which `rate` × capital, minus its taxes (income tax on
 //    the gain and, if configured, wealth tax), pays the net salary.
 //  - The withdrawal phase runs year by year over a path of real returns: the configured ones, or
-//    every period of the US record since 1871 (lib/history.ts) with equity cut by `equityHaircut`.
+//    every period of the US record since 1871 (lib/history.ts: the one the app ships with or a
+//    newer download) with equity cut by `equityHaircut`.
 //    Spending leaves bucket 1, bucket 2 refills 1 and bucket 3 refills 2 only while it is not in a
 //    deep drawdown, unless bucket 2 is spent (then only bucket 1 is kept full). The salary keeps
 //    its real value while it fits in the ceiling rate; when it does not, it rises only as far as the
 //    ceiling allows and never goes down in euros.
 // Orientative: no other income, the tax scale of the configuration, yearly steps.
 
-import { HISTORY } from './history';
+import type { HistoryData } from './history';
+import { BUNDLED_HISTORY } from './history-data';
 import { TOL } from './movements';
 
 /** 0 = outside the FIRE capital. */
@@ -126,9 +128,15 @@ export interface Params {
   brackets: readonly Bracket[];
   wealthExempt: number;
   wealthRate: number;
+  /** Record the historical simulation replays. */
+  history: HistoryData;
 }
 
-export const paramsOf = (c: FireConfig): Params => ({
+/** Brackets by their limit, the one without limit last (a restored file may hold them unsorted). */
+const sortBrackets = (bs: readonly Bracket[]) =>
+  [...bs].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity));
+
+export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY): Params => ({
   net: c.net * 12,
   rate: c.rate / 100,
   ceiling: Math.max(c.ceiling, c.rate) / 100,
@@ -142,10 +150,25 @@ export const paramsOf = (c: FireConfig): Params => ({
   bondReturn: c.bondReturn / 100,
   horizon: Math.round(c.horizon),
   equityHaircut: c.equityHaircut / 100,
-  brackets: c.taxBrackets,
+  brackets: sortBrackets(c.taxBrackets),
   wealthExempt: c.wealthExempt,
   wealthRate: c.wealthRate / 100,
+  history,
 });
+
+/**
+ * The parameters for the withdrawal phase, whose money is in today's euros: the tax limits (bracket
+ * limits and wealth tax exemption) are fixed in euros, not indexed, so by the goal, `months` away,
+ * they are worth less in today's euros.
+ */
+export function atGoal(p: Params, months: number): Params {
+  const k = (1 + p.inflation) ** (-months / 12);
+  return {
+    ...p,
+    brackets: p.brackets.map((b) => ({ ...b, upTo: b.upTo === null ? null : b.upTo * k })),
+    wealthExempt: p.wealthExempt * k,
+  };
+}
 
 /* ---------- tax ---------- */
 
@@ -167,14 +190,13 @@ export function savingsTax(gain: number, brackets: readonly Bracket[]): number {
 }
 
 /**
- * Wealth tax on `capital` with its joint limit (art. 31 LIP): income tax plus wealth tax cannot
- * exceed 60 % of the taxable income, here the gain, but at least 20 % of the wealth tax is paid.
+ * Wealth tax on `capital` after its joint limit with income tax (art. 31 LIP): both together cannot
+ * exceed 60 % of the taxable income, leaving out gains on assets held over a year and their income
+ * tax, and the cut is at most 80 %. Withdrawals sell the oldest lots (held over a year), the only
+ * income here, so that base is 0 and 20 % of the tax is paid.
  */
-export function wealthTax(capital: number, gain: number, incomeTax: number, t: Tax): number {
-  const full = t.wealthRate * Math.max(capital - t.wealthExempt, 0);
-  if (!(full > 0)) return 0;
-  return Math.max(Math.min(full, 0.6 * Math.max(gain, 0) - incomeTax), 0.2 * full);
-}
+export const wealthTax = (capital: number, t: Tax): number =>
+  0.2 * t.wealthRate * Math.max(capital - t.wealthExempt, 0);
 
 /* ---------- lots ---------- */
 
@@ -251,9 +273,7 @@ const worth = (lots: readonly Lot[]) => lots.reduce((s, l) => s + l.value, 0);
 
 /** Net that remains of a gross withdrawal after its taxes (`capital` = what the lots are worth). */
 export function netFor(gross: number, lots: readonly Lot[], t: Tax, capital = worth(lots)): number {
-  const gain = gainFor(lots, gross);
-  const income = savingsTax(gain, t.brackets);
-  return gross - income - wealthTax(capital, gain, income, t);
+  return gross - savingsTax(gainFor(lots, gross), t.brackets) - wealthTax(capital, t);
 }
 
 /** Gross withdrawal that leaves `net` after taxes (bisection: the net grows with the gross). */
@@ -532,26 +552,34 @@ export function objectivePath(p: Params, years: number): Path {
   };
 }
 
-/** First year of the record and the number of years it has. */
-export const HISTORY_FROM = HISTORY.from;
-export const HISTORY_YEARS = HISTORY.equity.length;
 /** A historical period needs this many real years; the rest is filled with the historical mean. */
 const MIN_REAL_YEARS = 10;
 
 const geoMean = (xs: readonly number[]) =>
   Math.exp(xs.reduce((s, x) => s + Math.log(1 + x), 0) / xs.length) - 1;
-const MEANS = {
-  equity: geoMean(HISTORY.equity),
-  bonds: geoMean(HISTORY.bonds),
-  cash: geoMean(HISTORY.cash),
-  inflation: geoMean(HISTORY.inflation),
+const KEYS = ['equity', 'bonds', 'cash', 'inflation'] as const;
+const meansCache = new WeakMap<HistoryData, Record<(typeof KEYS)[number], number>>();
+const meansOf = (h: HistoryData) => {
+  let m = meansCache.get(h);
+  if (!m) {
+    m = {
+      equity: geoMean(h.equity),
+      bonds: geoMean(h.bonds),
+      cash: geoMean(h.cash),
+      inflation: geoMean(h.inflation),
+    };
+    meansCache.set(h, m);
+  }
+  return m;
 };
 
 /** The record from `year` on, equity cut by the haircut; past its end, the historical means. */
 export function historicalPath(p: Params, year: number, years: number): Path {
-  const from = year - HISTORY.from;
-  const series = (key: keyof typeof MEANS) =>
-    Array.from({ length: years }, (_, i) => HISTORY[key][from + i] ?? MEANS[key]);
+  const h = p.history;
+  const from = year - h.from;
+  const means = meansOf(h);
+  const series = (key: (typeof KEYS)[number]) =>
+    Array.from({ length: years }, (_, i) => h[key][from + i] ?? means[key]);
   return {
     equity: series('equity').map((r) => r - p.equityHaircut),
     bonds: series('bonds'),
@@ -561,8 +589,8 @@ export function historicalPath(p: Params, year: number, years: number): Path {
 }
 
 /** Start years of the historical periods. */
-export const historyStarts = (): number[] =>
-  Array.from({ length: HISTORY_YEARS - MIN_REAL_YEARS + 1 }, (_, i) => HISTORY.from + i);
+export const historyStarts = (h: HistoryData): number[] =>
+  Array.from({ length: h.equity.length - MIN_REAL_YEARS + 1 }, (_, i) => h.from + i);
 
 export interface WithdrawalYear {
   year: number;
@@ -731,7 +759,7 @@ export function history(
   p: Params,
   sizes: { cash?: number; bonds?: number } = {},
 ): HistoryResult {
-  const runs = historyStarts().map((year) => {
+  const runs = historyStarts(p.history).map((year) => {
     const w = withdrawalPhase(lots, p, historicalPath(p, year, p.horizon), sizes);
     return { year, w, end: w.wealthAt(p.horizon) };
   });
@@ -778,8 +806,14 @@ export function compareSizes(lots: readonly Lot[], p: Params, totals: readonly n
     });
 }
 
-/** The size that leaves the most real capital in the worst historical period: fewer defensive years
- *  sell more equity in crashes, more years give up growth. The smallest one on a tie. */
+/** The size that runs out in the fewest periods and, among those, leaves the most real capital in the
+ *  worst one: fewer defensive years sell more equity in crashes, more years give up growth. The
+ *  smallest one on a tie. */
 export const recommendedSize = (rows: readonly SizeComparison[]): number | null =>
-  rows.reduce<SizeComparison | null>((best, r) => (!best || r.worst > best.worst + 0.5 ? r : best), null)
-    ?.total ?? null;
+  rows.reduce<SizeComparison | null>(
+    (best, r) =>
+      !best || r.depleted < best.depleted || (r.depleted === best.depleted && r.worst > best.worst + 0.5)
+        ? r
+        : best,
+    null,
+  )?.total ?? null;

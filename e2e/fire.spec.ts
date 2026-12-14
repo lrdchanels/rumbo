@@ -1,6 +1,8 @@
 // FIRE view on the sample portfolio: configure the goal, read the figures, move a fund to bucket 1.
 
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { HISTORY_URL } from '../src/lib/history';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -46,4 +48,39 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
     'true',
   );
   expect(errors).toEqual([]);
+});
+
+test('looks for newer historical data and keeps the current one when it is not valid', async ({ page }) => {
+  const csv = readFileSync('test/fixtures/shiller.csv', 'utf8');
+  let body = csv;
+  await page.route(HISTORY_URL, (route) => route.fulfill({ body, contentType: 'text/csv' }));
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
+  await page.locator('input[data-key="net"]').fill('1500');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  const fetch = page.getByRole('button', { name: 'Buscar datos nuevos' });
+
+  await fetch.click();
+  await expect(page.getByText(/Ya tienes los datos más recientes/)).toBeVisible();
+
+  body = csv.split('\n').slice(0, 200).join('\n');
+  await fetch.click();
+  await expect(page.getByText(/tienen menos años que los actuales/)).toBeVisible();
+  await expect(page.getByText(/Datos de Shiller de 1871 a 2025/)).toBeVisible();
+
+  // A year more (dividends of 2026 and January 2027) is taken, and kept after a reload.
+  body = `${csv
+    .trim()
+    .split('\n')
+    .map((l) => (l.startsWith('2026-') ? l.replace(/^((?:[^,]*,){7}),/, '$180,') : l))
+    .join('\n')}\n2027-01-01,7500,,,339,5.0,7500,80,,`;
+  await fetch.click();
+  await expect(page.getByText('Datos actualizados: ahora llegan hasta 2026.')).toBeVisible();
+  await expect(page.getByText(/Datos de Shiller de 1871 a 2026/)).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
+  await page.locator('input[data-key="net"]').fill('1500');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText(/Datos de Shiller de 1871 a 2026/)).toBeVisible();
 });

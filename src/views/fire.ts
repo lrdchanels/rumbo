@@ -4,9 +4,11 @@
 
 import { t } from '../i18n';
 import { addMonths, monthKey, yearOf } from '../lib/dates';
+import { errorMessage, toAppError } from '../lib/errors';
 import {
   type Accumulation,
   accumulate,
+  atGoal,
   type Bracket,
   type Bucket,
   bucketMoves,
@@ -17,7 +19,6 @@ import {
   type FireConfig,
   gainFor,
   grossFor,
-  HISTORY_FROM,
   historicalPath,
   history,
   historyStarts,
@@ -39,9 +40,12 @@ import {
   type WithdrawalYear,
   withdrawalPhase,
 } from '../lib/fire';
+import { checkHistory, type HistoryProblem, lastYear, newerHistory, parseShiller } from '../lib/history';
+import { BUNDLED_HISTORY } from '../lib/history-data';
 import { OUTSIDE_PLAN } from '../lib/plan';
 import { valueSeries } from '../lib/series';
 import { type Model, nameOf } from '../model';
+import { platform } from '../platform';
 import { store } from '../store';
 import { categoryAxis, chart, colors, legend, MS_DAY, timeAxis, valueAxis } from '../ui/charts';
 import { section, segmented } from '../ui/components';
@@ -76,11 +80,14 @@ interface FireState {
 const OPTIMISTIC = 8;
 
 const fund = (isin: string) => fundName(nameOf(isin));
+
+/** The record in use: a downloaded one when it is newer and passes the check, else the bundled one. */
+const currentHistory = () => newerHistory(BUNDLED_HISTORY, store.history.value.data);
 const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
 
 /** Everything the view paints, from the model and the configuration. */
 function compute(m: Model, cfg: FireConfig) {
-  const p = paramsOf(cfg);
+  const p = paramsOf(cfg, currentHistory());
   const included = (isin: string) => bucketOf(cfg, isin) !== 0;
   const pos = m.pos.filter((x) => included(x.isin) && Number.isFinite(x.value));
   const capital = sum(pos.map((x) => x.value));
@@ -541,9 +548,45 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
 let cached: { key: string; hist: ReturnType<typeof history>; sizes: SizeComparison[] } | null = null;
 
 function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) {
-  const key = JSON.stringify([p, totals, lots.map((l) => [l.day, l.cost, l.value, l.bucket])]);
+  const key = JSON.stringify([
+    { ...p, history: [p.history.from, lastYear(p.history)] },
+    totals,
+    lots.map((l) => [l.day, l.cost, l.value, l.bucket]),
+  ]);
   if (cached?.key !== key) cached = { key, hist: history(lots, p), sizes: compareSizes(lots, p, totals) };
   return cached;
+}
+
+/** Why a downloaded record is not used, in words. */
+const problemText = (p: HistoryProblem): string =>
+  ({
+    start: t('fire.data.problem.start'),
+    short: t('fire.data.problem.short'),
+    shape: t('fire.data.problem.shape'),
+    values: t('fire.data.problem.values'),
+    changed: t('fire.data.problem.changed'),
+    means: t('fire.data.problem.means'),
+  })[p];
+
+/** Downloads Shiller's data and keeps it when it is newer and passes the check. */
+async function updateHistory(
+  current: Params['history'],
+): Promise<{ text: string; error?: boolean; updated?: boolean }> {
+  let next: Params['history'];
+  try {
+    next = parseShiller(await platform.fetchHistory());
+  } catch (e) {
+    if (toAppError(e).kind === 'offline') return { text: t('fire.data.offline'), error: true };
+    return { text: t('fire.data.failed', { error: errorMessage(e) }), error: true };
+  }
+  const problem = checkHistory(next, current);
+  if (problem) return { text: t('fire.data.rejected', { reason: problemText(problem) }), error: true };
+  if (lastYear(next) <= lastYear(current))
+    return { text: t('fire.data.upToDate', { year: lastYear(current) }) };
+  await store.history.update((d) => {
+    d.data = next;
+  });
+  return { text: t('fire.data.updated', { year: lastYear(next) }), updated: true };
 }
 
 function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx: ViewContext) {
@@ -554,14 +597,14 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     );
     return;
   }
-  // With a known age the simulation stops at 100.
+  // The tax limits as they will be at the goal; with a known age the simulation stops at 100.
   const ageStart = ageAt(cfg, m, acc.fireMonth);
   const ps: Params = {
-    ...p,
+    ...atGoal(p, acc.fireMonth),
     horizon: ageStart === null ? p.horizon : Math.max(Math.min(p.horizon, 100 - ageStart), 1),
   };
   const { hist: h, sizes } = historical(acc.lots, ps, cfg.compareYears);
-  const starts = historyStarts();
+  const starts = historyStarts(ps.history);
   const fig = (label: string, value: string, note = '', cls = '') =>
     html`<div class="fig"><span>${label}</span><b class="${cls}">${value}</b>${note ? html`<small>${note}</small>` : ''}</div>`;
 
@@ -584,7 +627,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
       ${section(
         t('fire.robust.title'),
         t('fire.robust.sub', {
-          from: HISTORY_FROM,
+          from: ps.history.from,
           to: starts.at(-1)!,
           periods: h.periods,
           years: ps.horizon,
@@ -600,7 +643,16 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ${fig(t('fire.hist.worst', { years: ps.horizon }), money0(h.worst), t('fire.hist.from', { year: h.worstYear }))}
       </div>
       <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { amount: money0(h.meanTax) })}</p>
+      <p class="note fire-data">${t('fire.data', { from: ps.history.from, to: lastYear(ps.history) })} <button class="btn small" data-do="fetchHistory">${t('fire.data.fetch')}</button></p>
     </section>`);
+  box.querySelector('[data-do="fetchHistory"]')!.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    const result = await updateHistory(ps.history);
+    b.disabled = false;
+    toast(result.text, result.error ? 'error' : 'ok');
+    if (result.updated) ctx.rerender();
+  });
 
   const sim = el(html`
     <section class="block">

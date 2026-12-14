@@ -5,6 +5,7 @@
 import { APP } from '../app.config';
 import { t } from '../i18n';
 import { today } from '../lib/dates';
+import { HISTORY_URL } from '../lib/history';
 import { syntheticSeries } from '../lib/synthetic';
 import type { Platform } from './types';
 
@@ -82,6 +83,16 @@ export const browser: Platform = {
     async search() {
       return [];
     },
+  },
+  async fetchHistory() {
+    let r: Response;
+    try {
+      r = await fetch(HISTORY_URL);
+    } catch (e) {
+      throw { kind: 'offline', message: String(e) };
+    }
+    if (!r.ok) throw { kind: 'http', message: `GitHub answered ${r.status}` };
+    return r.text();
   },
   log(level, message) {
     console[level === 'debug' ? 'debug' : level](`[${APP.id}] ${message}`);

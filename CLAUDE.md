@@ -27,7 +27,7 @@ npm run format           # biome --write (format + organise imports + safe fixes
 npm test                 # unit tests; one: npx vitest run -t "backup"
 npm run e2e              # E2E in Chromium on :14290; debug: npx playwright test --ui
 npm run test:rs          # Rust tests; one: cargo test --manifest-path src-tauri/Cargo.toml <name>
-node scripts/history.mjs data.csv > src/lib/history.ts  # FIRE history update: docs/recipes.md
+node scripts/history.mjs data.csv > src/lib/history-data.ts  # bundled FIRE history: docs/recipes.md
 npm run release -- 0.2.0 # release PR with auto-merge; once merged: npm run release -- 0.2.0 --tag
 npx tauri android dev    # Android on a phone/emulator (needs ANDROID_HOME, NDK_HOME, JDK 17+)
 npx tauri android build --debug --apk --target aarch64   # debug APK
@@ -65,7 +65,8 @@ src/
     crash.ts         global error screen
   lib/               pure, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC) and
                      the calculations: movements, fifo, series, irr, plan, tax, import, prices,
-                     fire (FIRE goal and three buckets), history (yearly US returns since 1871,
+                     fire (FIRE goal and three buckets), history (Shiller CSV → yearly US returns,
+                     and the checks a download must pass), history-data (the bundled record,
                      generated), synthetic (made-up quotes for the sample portfolio and the browser)
   views/             summary, plan, fire, evolution, funds, movements, tax, settings
   styles/            tokens.css (palette, light/dark), base.css (shell), components.css, rumbo.css
@@ -81,6 +82,7 @@ src-tauri/gen/android/   Android Studio project from `tauri android init` (commi
                      signing from keystore.properties (never committed, see docs/release.md)
   yahoo.rs           yahoo_history / yahoo_search: browser UA, cookie + crumb retry on 401/403/429,
                      ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
+  history.rs         history_csv: GET of one fixed URL (Shiller CSV), no redirects, size cap
   error.rs           AppError → { kind, message } for the frontend
 test/                vitest + happy-dom (lib, ui, i18n, store, storage-key sync)
 e2e/                 Playwright against the browser build
@@ -152,10 +154,13 @@ a unit test checks they match).
   transfers), the configurable savings scale and an optional wealth tax with its joint limit;
   accumulation is monthly and nominal (each lot at its bucket's return), shown in today's euros.
   The withdrawal phase is yearly over a path of real returns: the configured ones or every period
-  of `lib/history.ts` (Shiller's US data since 1871, built by `scripts/history.mjs`, equity cut by a
-  configurable haircut). Bucket 3 refills 2 only outside a deep drawdown unless bucket 2 is spent;
+  of the record (Shiller's US data since 1871, equity cut by a configurable haircut): the bundled
+  `lib/history-data.ts`, or a newer one downloaded from the FIRE view (store key `historia`) that
+  passes `checkHistory`. Tax limits are fixed in euros, so `atGoal` deflates them to the goal.
+  Wealth tax pays 20 % of its quota (joint limit, art. 31 LIP). Bucket 3 refills 2 only outside a deep drawdown unless bucket 2 is spent;
   the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and never falls
-  in euros. The recommended bucket size is the one with the most real wealth in the worst period.
+  in euros. The recommended bucket size runs out in the fewest periods, then has the most real wealth in the
+  worst one.
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
 - Prices (`lib/prices.ts`): configured ticker → ISIN as ticker → Yahoo search → your trade prices
