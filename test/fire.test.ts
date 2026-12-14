@@ -20,6 +20,7 @@ import {
   type Params,
   pace,
   paramsOf,
+  planChanged,
   recommendedSize,
   requiredReturn,
   SAVINGS_BRACKETS,
@@ -219,6 +220,37 @@ describe('FIRE: the historical record', () => {
 });
 
 describe('FIRE: audit (independent checks)', () => {
+  it('the pace starts again only when the plan changes', () => {
+    const a = { ...fireDefaults(), net: 1500, buckets: { X: 1 as const, Y: 3 as const } };
+    for (const k of [
+      'net',
+      'rate',
+      'contribution',
+      'ret',
+      'inflation',
+      'cashReturn',
+      'bondReturn',
+      'wealthExempt',
+      'wealthRate',
+    ] as const)
+      expect(planChanged(a, { ...a, [k]: a[k] + 1 })).toBe(true);
+    expect(planChanged(a, { ...a, taxBrackets: [{ upTo: null, rate: 20 }] })).toBe(true);
+    expect(planChanged(a, { ...a, buckets: { X: 2 } })).toBe(true);
+    // Showing, not planning: no restart. Bucket 3 written or not is the same.
+    for (const k of [
+      'birthYear',
+      'cashYears',
+      'bondYears',
+      'drawdownLimit',
+      'horizon',
+      'equityHaircut',
+      'ceiling',
+    ] as const)
+      expect(planChanged(a, { ...a, [k]: a[k] + 1 })).toBe(false);
+    expect(planChanged(a, { ...a, compareYears: [3], buckets: { X: 1 } })).toBe(false);
+    expect(planChanged(a, { ...a, taxBrackets: a.taxBrackets.map((b) => ({ ...b })) })).toBe(false);
+  });
+
   it('a gross withdrawal computed by hand: 19 % on the first 6000 € of gain, 21 % after', () => {
     // Half of every euro is gain: net = g − (1140 + 0.21 (g/2 − 6000)) ⇒ g = 17 880 / 0.895.
     const g = 17_880 / 0.895;

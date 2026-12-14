@@ -112,6 +112,30 @@ export const fireDefaults = (): FireConfig => ({
 
 export const bucketOf = (c: Pick<FireConfig, 'buckets'>, isin: string): Bucket => c.buckets[isin] ?? 3;
 
+/** Settings the arrival depends on: changing one makes the pace start again. */
+const PLAN_KEYS = [
+  'net',
+  'rate',
+  'contribution',
+  'ret',
+  'inflation',
+  'cashReturn',
+  'bondReturn',
+  'wealthExempt',
+  'wealthRate',
+] as const;
+
+/** Whether `b` changes the plan the pace is measured against (not only how it is shown). */
+export function planChanged(a: FireConfig, b: FireConfig): boolean {
+  const sameBuckets = (x: FireConfig, y: FireConfig) =>
+    Object.keys({ ...x.buckets, ...y.buckets }).every((i) => bucketOf(x, i) === bucketOf(y, i));
+  return (
+    PLAN_KEYS.some((k) => a[k] !== b[k]) ||
+    JSON.stringify(a.taxBrackets) !== JSON.stringify(b.taxBrackets) ||
+    !sameBuckets(a, b)
+  );
+}
+
 /** The configuration ready for calculations: fractions, € per year. */
 export interface Params {
   net: number;

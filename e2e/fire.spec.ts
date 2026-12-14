@@ -92,3 +92,21 @@ test('offers newer historical data even when the goal is out of reach', async ({
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Buscar datos nuevos' })).toBeVisible();
 });
+
+test('a change of plan measures the pace from today; a change of display does not', async ({ page }) => {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
+  await page.locator('input[data-key="net"]').fill('1500');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Plan FIRE guardado.', { exact: true })).toBeVisible();
+
+  await page.locator('.fire-settings summary').click();
+  await page.locator('input[data-key="horizon"]').fill('50');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText(/El ritmo se mide desde hoy/)).toHaveCount(0);
+
+  await page.locator('.fire-settings summary').click();
+  await page.locator('input[data-key="contribution"]').fill('2000');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText(/El ritmo se mide desde hoy porque ha cambiado el plan/)).toBeVisible();
+});

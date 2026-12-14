@@ -806,6 +806,7 @@ export const en: Messages = {
   'fire.cfg.restart': 'Measure the pace from today',
   'fire.cfg.startedOn': 'Pace measured since {date}.',
   'fire.cfg.saved': 'FIRE plan saved.',
+  'fire.cfg.savedRestarted': 'FIRE plan saved. The pace is measured from today because the plan changed.',
   'fire.cfg.invalid': 'Check the values: they must be positive numbers.',
   'fire.unit.month': '€/month',
   'fire.unit.years': 'years',

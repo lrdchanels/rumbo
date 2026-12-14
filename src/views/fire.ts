@@ -32,6 +32,7 @@ import {
   type Params,
   pace,
   paramsOf,
+  planChanged,
   recommendedSize,
   requiredReturn,
   SAVINGS_BRACKETS,
@@ -877,11 +878,14 @@ function settingsBlock(m: Model, ctx: ViewContext, s: FireState, open: boolean):
       ];
       const b = Number(option.dataset.value) as Bucket;
       const isins = kind === 'class' ? (m.planClasses.find((c) => c.name === id)?.isins ?? []) : [id];
+      const before = { ...cfg, buckets: { ...cfg.buckets } };
       await store.config.update((c) => {
         for (const i of isins) {
           if (b === 3) delete c.fire.buckets[i];
           else c.fire.buckets[i] = b;
         }
+        // Another bucket is another plan: the pace starts again (on the next paint's model).
+        if (c.fire.start && planChanged(before, c.fire)) c.fire.start = startPoint(m, c.fire);
       });
       ctx.recompute();
       return;
@@ -905,12 +909,13 @@ function settingsBlock(m: Model, ctx: ViewContext, s: FireState, open: boolean):
         toast(next, 'error');
         return;
       }
+      const restart = cfg.start !== null && planChanged(cfg, next);
       await store.config.update((c) => {
         c.fire = next;
-        if (!c.fire.start && c.fire.net > 0) c.fire.start = startPoint(m, c.fire);
+        if ((!c.fire.start || restart) && c.fire.net > 0) c.fire.start = startPoint(m, c.fire);
       });
       s.brackets = undefined;
-      toast(t('fire.cfg.saved'));
+      toast(t(restart ? 'fire.cfg.savedRestarted' : 'fire.cfg.saved'));
       ctx.rerender();
     } else if (what === 'restart') {
       await store.config.update((c) => {

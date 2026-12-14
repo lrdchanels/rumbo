@@ -812,6 +812,7 @@ export const es = {
   'fire.cfg.restart': 'Medir el ritmo desde hoy',
   'fire.cfg.startedOn': 'Ritmo medido desde {date}.',
   'fire.cfg.saved': 'Plan FIRE guardado.',
+  'fire.cfg.savedRestarted': 'Plan FIRE guardado. El ritmo se mide desde hoy porque ha cambiado el plan.',
   'fire.cfg.invalid': 'Revisa los valores: deben ser números positivos.',
   'fire.unit.month': '€/mes',
   'fire.unit.years': 'años',
