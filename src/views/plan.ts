@@ -62,9 +62,10 @@ const numberField = (
     hint = '',
   }: { step?: number; min?: number; max?: number | ''; hint?: string } = {},
 ): Raw => html`
-  <label class="field" title="${hint}">
+  <label class="field">
     <span>${label}</span>
     <input type="number" id="${id}" value="${value}" step="${step}" min="${min}" max="${max}" inputmode="decimal">
+    ${hint ? html`<small>${hint}</small>` : ''}
   </label>`;
 
 /** Name of a class row (the «outside the plan» row has a fixed one). */
@@ -140,7 +141,14 @@ function orders(root: HTMLElement, m: Model, ctx: ViewContext, o: Orders, s: Pla
         <span>${pair}</span><b>${number(v, 4)}</b>${chip(t(target === rule.hedged ? 'plan.rate.hedged' : 'plan.rate.unhedged', { name: c.name }))}</div>`;
     });
 
-  const feeAtMin = etfFee(s.minEtf, o) / Math.max(s.minEtf, 1);
+  const minEtfHint = (amount: number) =>
+    t('plan.field.minEtf.hint', {
+      fee: percent(o.etfFee, 2),
+      minFee: price(o.etfMinFee),
+      amount: money0(amount),
+      effective: percent(etfFee(amount, o) / Math.max(amount, 1), 2),
+      optimal: money0(optimalEtfOrder(o)),
+    });
   root.append(
     el(html`
       <section class="block">
@@ -148,16 +156,7 @@ function orders(root: HTMLElement, m: Model, ctx: ViewContext, o: Orders, s: Pla
         <div class="fields">
           ${numberField('p-contribution', t('plan.field.contribution'), s.contribution, { step: 50, hint: t('plan.field.contribution.hint') })}
           ${numberField('p-minfunds', t('plan.field.minFunds'), s.minFunds, { step: 5, hint: t('plan.field.minFunds.hint') })}
-          ${numberField('p-minetf', t('plan.field.minEtf'), s.minEtf, {
-            step: 50,
-            hint: t('plan.field.minEtf.hint', {
-              fee: percent(o.etfFee, 2),
-              minFee: price(o.etfMinFee),
-              amount: money0(s.minEtf),
-              effective: percent(feeAtMin, 2),
-              optimal: money0(optimalEtfOrder(o)),
-            }),
-          })}
+          ${numberField('p-minetf', t('plan.field.minEtf'), s.minEtf, { step: 50, hint: minEtfHint(s.minEtf) })}
           ${rateBoxes}
         </div>
         <div class="plan-result"></div>
@@ -170,6 +169,7 @@ function orders(root: HTMLElement, m: Model, ctx: ViewContext, o: Orders, s: Pla
     s.contribution = n('#p-contribution');
     s.minFunds = n('#p-minfunds');
     s.minEtf = n('#p-minetf');
+    root.querySelector('#p-minetf + small')!.textContent = minEtfHint(s.minEtf);
     result.replaceChildren();
     computeAndPaint(result, m, ctx, o, s);
   };
@@ -515,7 +515,7 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
       <div class="fields">
         ${numberField('y-contribution', t('plan.proj.contribution'), s.projContribution, { step: 50, hint: t('plan.proj.contribution.hint') })}
         ${numberField('y-return', t('plan.proj.return'), s.projReturn, { step: 0.5, min: -10, max: 20, hint: t('plan.proj.return.hint') })}
-        ${numberField('y-years', t('plan.proj.years'), s.projYears, { step: 1, min: 1, max: 50 })}
+        ${numberField('y-years', t('plan.proj.years'), s.projYears, { step: 1, min: 1, max: 50, hint: t('plan.proj.years.hint') })}
       </div>
       <div class="chart g-proj"></div>
     </section>`);
