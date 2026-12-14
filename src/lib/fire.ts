@@ -308,6 +308,8 @@ export function grossFor(net: number, lots: readonly Lot[], t: Tax, capital = wo
   const top = Math.max(0, ...t.brackets.map((b) => b.rate)) / 100;
   let lo = net;
   let hi = (net + t.wealthRate * capital) / Math.max(1 - top, 0.05) + 1;
+  // A scale near 100 % needs more: widen until the net is reached.
+  for (let i = 0; i < 60 && netFor(hi, lots, t, capital) < net; i++) hi *= 2;
   for (let i = 0; i < 50; i++) {
     const mid = (lo + hi) / 2;
     if (netFor(mid, lots, t, capital) < net) lo = mid;
@@ -434,6 +436,14 @@ export function expectedAt(
   }
   return { expected, planned };
 }
+
+/** Money that came into the FIRE capital after `day`: buys and sales of its funds, transfers
+ *  included (between two of its funds they cancel out; from or to a fund outside they do not). */
+export const contributedSince = (
+  mov: readonly { day: number; isin: string; amount: number }[],
+  day: number,
+  included: (isin: string) => boolean,
+): number => mov.reduce((s, o) => (o.day > day && included(o.isin) ? s + o.amount : s), 0);
 
 /** Months between two days, as accumulate counts them. */
 export const monthsBetween = (from: number, to: number): number => Math.max((to - from) / DAYS_PER_MONTH, 0);
@@ -709,7 +719,7 @@ export function withdrawalPhase(
       break;
     }
     // Bucket 3 deep in a drawdown (by the returns so far) should not be sold.
-    const deep = index / peak - 1 <= -p.drawdownLimit;
+    const deep = index / peak - 1 < -p.drawdownLimit;
     let left = gross;
     for (const q of [q1, q2, q3]) {
       const taken = worth(take(q, left));
@@ -735,7 +745,7 @@ export function withdrawalPhase(
     const defensive = worth(q1) + worth(q2);
     const want2 = (cash + bonds) * next - defensive;
     if (want2 > TOL) {
-      if (index / peak - 1 > -p.drawdownLimit) put(q2, take(q3, want2), 2);
+      if (index / peak - 1 >= -p.drawdownLimit) put(q2, take(q3, want2), 2);
       else if (defensive < cash * next) {
         const moved = take(q3, cash * next - defensive);
         if (moved.length) {
@@ -755,7 +765,8 @@ export function withdrawalPhase(
     minCovered: Math.min(...years.map((y) => y.covered)),
     soldLow: years.filter((y) => y.soldLow).length,
     frozen: years.filter((y) => y.frozen).length,
-    minSalary: Math.min(...years.map((y) => y.salary)),
+    // A period that runs out does not pay its last salary.
+    minSalary: depleted === null ? Math.min(...years.map((y) => y.salary)) : 0,
     wealthAt: (y) => wealth[Math.min(Math.max(y, 0), wealth.length - 1)] ?? 0,
     meanTax: years.length ? years.reduce((s, y) => s + y.tax, 0) / years.length : 0,
   };

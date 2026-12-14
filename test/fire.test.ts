@@ -6,6 +6,7 @@ import {
   atGoal,
   bucketMoves,
   compareSizes,
+  contributedSince,
   expectedAt,
   fireDefaults,
   gainFor,
@@ -296,6 +297,103 @@ describe('FIRE: audit (independent checks)', () => {
     expect(recommendedSize([row(4, 1, 5e6), row(6, 0, 1e6), row(8, 0, 2e6)])).toBe(8);
     expect(recommendedSize([row(4, 0, 1e6), row(6, 0, 1e6)])).toBe(4);
     expect(recommendedSize([])).toBeNull();
+  });
+});
+
+describe('FIRE: closed forms and random cases', () => {
+  // Deterministic random numbers (mulberry32), so a failure can be replayed.
+  const rand = (() => {
+    let a = 20_260_101;
+    return () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    };
+  })();
+
+  it('the gross always leaves the net, whatever the lots, scale and wealth tax', () => {
+    for (let n = 0; n < 500; n++) {
+      const lots = Array.from({ length: 1 + Math.floor(rand() * 5) }, (_, i) => {
+        const value = 1000 + rand() * 400_000;
+        return lot(value * (0.3 + rand() * 1.4), value, ((i % 3) + 1) as 1 | 2 | 3, i);
+      });
+      const brackets: Tax['brackets'][number][] = [];
+      let upTo = 0;
+      for (let i = Math.floor(rand() * 4); i > 0; i--) {
+        upTo += 1000 + rand() * 50_000;
+        brackets.push({ upTo, rate: rand() * 60 });
+      }
+      brackets.push({ upTo: null, rate: rand() * 99 });
+      const t: Tax = { brackets, wealthExempt: rand() * 800_000, wealthRate: rand() * 0.035 };
+      const net = rand() * 60_000;
+      const g = grossFor(net, lots, t);
+      expect(netFor(g, lots, t)).toBeGreaterThanOrEqual(net - 1e-6);
+      expect(netFor(g, lots, t)).toBeLessThan(net + Math.max(1e-6 * g, 1e-6));
+      expect(grossFor(net * 1.1 + 1, lots, t)).toBeGreaterThan(g);
+    }
+  });
+
+  it('withdrawal matches the annuity formula with a constant return and no tax', () => {
+    const r = 0.04;
+    const p = {
+      ...params({ ret: 4, cashReturn: 4, bondReturn: 4, inflation: 0, ceiling: 50, horizon: 30 }),
+      brackets: [{ upTo: null, rate: 0 }],
+    };
+    const w = withdrawalPhase([lot(1_000_000, 1_000_000)], p);
+    for (const n of [1, 10, 30]) {
+      const k = (1 + r) ** n;
+      expect(w.wealthAt(n)).toBeCloseTo(1_000_000 * k - (18_000 * (1 + r) * (k - 1)) / r, 4);
+    }
+  });
+
+  it('accumulation matches the future value of a monthly annuity', () => {
+    const p = params({ net: 0, ret: 6, inflation: 0, contribution: 500 });
+    const a = accumulate([lot(50_000, 50_000)], p, 0, { months: 120 });
+    const g = 1.06 ** (1 / 12);
+    expect(a.real[120]!).toBeCloseTo(50_000 * g ** 120 + (500 * (g ** 120 - 1)) / (g - 1), 4);
+  });
+
+  it('the pace expects exactly what the projection projects', () => {
+    const p = params({ net: 0, ret: 8, cashReturn: 2, bondReturn: 3, inflation: 2.5, contribution: 700 });
+    const lots = [lot(20_000, 20_000, 1), lot(30_000, 30_000, 2), lot(60_000, 90_000, 3)];
+    const start = {
+      day: 0,
+      capital: 140_000,
+      fireMonth: null,
+      values: [20_000, 30_000, 90_000] as [number, number, number],
+    };
+    const months = 18;
+    const a = accumulate(lots, p, 0, { months });
+    expect(expectedAt(start, p, months).expected).toBeCloseTo(a.real[months]! * 1.025 ** (months / 12), 4);
+  });
+
+  it('a period that runs out has a minimum salary of 0', () => {
+    const w = withdrawalPhase([lot(100_000, 100_000)], params());
+    expect(w.depleted).not.toBeNull();
+    expect(w.minSalary).toBe(0);
+  });
+
+  it('a drawdown limit of 0 refills at every new high', () => {
+    const w = withdrawalPhase(
+      [lot(1_000_000, 1_000_000)],
+      params({ drawdownLimit: 0, cashYears: 2, bondYears: 6 }),
+    );
+    // Kept near 8 years (the tax of next year's gross moves it a little); before, it never refilled.
+    expect(w.years.every((y) => y.covered > 7.5)).toBe(true);
+  });
+
+  it('counts money from or to funds outside FIRE, not transfers between its funds', () => {
+    const inFire = (i: string) => i !== 'OUT';
+    const mov = [
+      { day: 5, isin: 'A', amount: 1000 }, // a buy
+      { day: 6, isin: 'A', amount: -400 }, // a transfer between FIRE funds
+      { day: 6, isin: 'B', amount: 400 },
+      { day: 7, isin: 'OUT', amount: -2000 }, // from outside into FIRE
+      { day: 7, isin: 'B', amount: 2000 },
+      { day: 1, isin: 'A', amount: 9999 }, // before the start
+    ];
+    expect(contributedSince(mov, 2, inFire)).toBe(3000);
   });
 });
 

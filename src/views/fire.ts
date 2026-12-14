@@ -15,6 +15,7 @@ import {
   bucketOf,
   bucketTargets,
   compareSizes,
+  contributedSince,
   expectedAt,
   type FireConfig,
   gainFor,
@@ -108,9 +109,7 @@ function compute(m: Model, cfg: FireConfig) {
   const grossNow = grossFor(p.net, lots, p);
   const salaryNow = netFor(p.rate * capital, lots, p) / 12;
   const start = cfg.start;
-  const contributed = start
-    ? sum(m.mov.filter((o) => !o.transfer && o.day > start.day && included(o.isin)).map((o) => o.amount))
-    : 0;
+  const contributed = start ? contributedSince(m.mov, start.day, included) : 0;
   return {
     p,
     cfg,

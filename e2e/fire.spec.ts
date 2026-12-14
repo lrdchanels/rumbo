@@ -100,10 +100,11 @@ test('a change of plan measures the pace from today; a change of display does no
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText('Plan FIRE guardado.', { exact: true })).toBeVisible();
 
+  await expect(page.locator('.toast.visible')).toHaveCount(0, { timeout: 10_000 });
   await page.locator('.fire-settings summary').click();
   await page.locator('input[data-key="horizon"]').fill('50');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText(/El ritmo se mide desde hoy/)).toHaveCount(0);
+  await expect(page.locator('.toast.visible')).toHaveText('Plan FIRE guardado.');
 
   await page.locator('.fire-settings summary').click();
   await page.locator('input[data-key="contribution"]').fill('2000');
