@@ -242,16 +242,16 @@ function classRow(c: PlanClassConfig, i: number, n: number) {
   return html`
     <div class="class" data-i="${i}">
       <div class="class-row">
-        <label class="mini"><span>${t('settings.plan.group')}</span><input data-field="group" value="${c.group}" list="dl-groups" placeholder="${t('settings.plan.group.placeholder')}"></label>
+        <label class="mini" title="${t('settings.plan.group.hint')}"><span>${t('settings.plan.group')}</span><input data-field="group" value="${c.group}" list="dl-groups" placeholder="${t('settings.plan.group.placeholder')}"></label>
         <label class="mini wide"><span>${t('plan.col.class')}</span><input data-field="name" value="${c.name}" placeholder="${t('settings.plan.class.placeholder')}"></label>
-        <label class="mini"><span>${t('settings.plan.kind')}</span><select data-field="kind">
+        <label class="mini" title="${t('settings.plan.kind.hint')}"><span>${t('settings.plan.kind')}</span><select data-field="kind">
           <option value="plan" ${sel(c.kind === 'plan')}>${t('settings.plan.kind.plan')}</option>
           <option value="fixed" ${sel(c.kind === 'fixed')}>${t('settings.plan.kind.fixed')}</option>
           <option value="tactical" ${sel(c.kind === 'tactical')}>${t('settings.plan.kind.tactical')}</option>
         </select></label>
-        <label class="mini short"><span>${c.kind === 'fixed' ? t('settings.plan.target.fixed') : t('settings.plan.target.pct')}</span>
+        <label class="mini short" title="${t('settings.plan.target.hint')}"><span>${c.kind === 'fixed' ? t('settings.plan.target.fixed') : t('settings.plan.target.pct')}</span>
           <input type="number" step="0.5" min="0" data-field="target" value="${c.kind === 'tactical' ? '' : c.target}" ${c.kind === 'tactical' ? raw('disabled placeholder="—"') : ''}></label>
-        <label class="mini"><span>${t('settings.plan.asset')}</span><select data-field="asset">
+        <label class="mini" title="${t('settings.plan.asset.hint')}"><span>${t('settings.plan.asset')}</span><select data-field="asset">
           <option value="fund" ${sel(c.asset !== 'etf')}>${t('settings.plan.asset.fund')}</option>
           <option value="etf" ${sel(c.asset === 'etf')}>${t('settings.plan.asset.etf')}</option>
         </select></label>
@@ -284,12 +284,12 @@ function currencyRow(c: PlanClassConfig) {
     <div class="class-currency">
       <p>${t('settings.plan.currency.sub')}</p>
       <div class="class-row">
-        <label class="mini wide"><span>${t('settings.plan.currency.hedged')}</span><select data-field="currency.hedged">${options(d.hedged)}</select></label>
-        <label class="mini wide"><span>${t('settings.plan.currency.unhedged')}</span><select data-field="currency.unhedged">${options(d.unhedged)}</select></label>
-        <label class="mini short"><span>${t('settings.plan.currency.pair')}</span><input data-field="currency.pair" value="${d.pair}"></label>
-        <label class="mini short"><span>${t('settings.plan.currency.cutoff')}</span><input type="number" step="0.01" data-field="currency.cutoff" value="${d.cutoff}"></label>
-        <label class="mini short"><span>${t('settings.plan.currency.toHedged')}</span><input type="number" step="0.01" data-field="currency.toHedged" value="${d.toHedged}"></label>
-        <label class="mini short"><span>${t('settings.plan.currency.toUnhedged')}</span><input type="number" step="0.01" data-field="currency.toUnhedged" value="${d.toUnhedged}"></label>
+        <label class="mini wide" title="${t('settings.plan.currency.hedged.hint')}"><span>${t('settings.plan.currency.hedged')}</span><select data-field="currency.hedged">${options(d.hedged)}</select></label>
+        <label class="mini wide" title="${t('settings.plan.currency.unhedged.hint')}"><span>${t('settings.plan.currency.unhedged')}</span><select data-field="currency.unhedged">${options(d.unhedged)}</select></label>
+        <label class="mini short" title="${t('settings.plan.currency.pair.hint')}"><span>${t('settings.plan.currency.pair')}</span><input data-field="currency.pair" value="${d.pair}"></label>
+        <label class="mini short" title="${t('settings.plan.currency.cutoff.hint')}"><span>${t('settings.plan.currency.cutoff')}</span><input type="number" step="0.01" data-field="currency.cutoff" value="${d.cutoff}"></label>
+        <label class="mini short" title="${t('settings.plan.currency.toHedged.hint')}"><span>${t('settings.plan.currency.toHedged')}</span><input type="number" step="0.01" data-field="currency.toHedged" value="${d.toHedged}"></label>
+        <label class="mini short" title="${t('settings.plan.currency.toUnhedged.hint')}"><span>${t('settings.plan.currency.toUnhedged')}</span><input type="number" step="0.01" data-field="currency.toUnhedged" value="${d.toUnhedged}"></label>
       </div>
     </div>`;
 }
@@ -420,21 +420,21 @@ function ordersSection(root: HTMLElement, ctx: ViewContext) {
       <label class="field wide"><span>${t('settings.bench.compare')}</span><select class="bench">
         ${options.map((f) => html`<option value="${f.ticker}" ${f.ticker === b.ticker ? raw('selected') : ''}>${fundName(f.name || nameOf(f.isin))}</option>`)}
         <option value="" ${other ? raw('selected') : ''}>${t('settings.bench.other')}</option>
-      </select></label>
+      </select><small>${t('settings.bench.compare.hint')}</small></label>
       <label class="field other" ${other ? '' : raw('hidden')}><span>${t('settings.funds.ticker')}</span><input class="bench-ticker" value="${other ? b.ticker : ''}" placeholder="IWDA.AS"></label>
     </div>
     ${section(t('settings.orders.title'), t('settings.orders.sub'))}
     <div class="fields">
-      ${num('fundMinimum', t('settings.orders.fundMinimum'), o.fundMinimum, 5, '€')}
+      ${num('fundMinimum', t('settings.orders.fundMinimum'), o.fundMinimum, 5, '€', t('settings.orders.fundMinimum.hint'))}
       ${num('etfMinimum', t('settings.orders.etfMinimum'), o.etfMinimum, 50, '€', t('settings.orders.etfMinimum.hint'))}
-      ${num('etfFee', t('settings.orders.etfFee'), +(o.etfFee * 100).toFixed(4), 0.01, '%')}
-      ${num('etfMinFee', t('settings.orders.etfMinFee'), o.etfMinFee, 0.5, '€')}
+      ${num('etfFee', t('settings.orders.etfFee'), +(o.etfFee * 100).toFixed(4), 0.01, '%', t('settings.orders.etfFee.hint'))}
+      ${num('etfMinFee', t('settings.orders.etfMinFee'), o.etfMinFee, 0.5, '€', t('settings.orders.etfMinFee.hint'))}
       ${num('etfOrderMargin', t('settings.orders.margin'), o.etfOrderMargin, 10, '€', t('settings.orders.margin.hint'))}
     </div>
     ${section(t('settings.bands.title'), t('settings.bands.sub'))}
     <div class="fields">
-      ${num('absoluteBand', t('settings.bands.absolute'), +(o.absoluteBand * 100).toFixed(2), 0.5, t('settings.bands.points'))}
-      ${num('relativeBand', t('settings.bands.relative'), +(o.relativeBand * 100).toFixed(2), 5, t('settings.bands.ofTarget'))}
+      ${num('absoluteBand', t('settings.bands.absolute'), +(o.absoluteBand * 100).toFixed(2), 0.5, t('settings.bands.points'), t('settings.bands.absolute.hint'))}
+      ${num('relativeBand', t('settings.bands.relative'), +(o.relativeBand * 100).toFixed(2), 5, t('settings.bands.ofTarget'), t('settings.bands.relative.hint'))}
     </div>
     <div class="save-actions">
       <button class="btn primary" data-do="save">${t('settings.save')}</button>

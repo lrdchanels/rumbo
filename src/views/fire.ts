@@ -293,7 +293,7 @@ function arrivalBlock(m: Model, f: Fire, s: FireState, ctx: ViewContext): HTMLEl
       ${section(t('fire.arrival.title'))}
       ${lines.map((l) => html`<p class="fire-line">${l}</p>`)}
       <div class="fields fire-whatif">
-        <label class="field"><span>${t('fire.whatif.year')}</span><input type="number" class="by-year" value="${s.byYear}" min="${thisYear + 1}" max="${thisYear + 50}" step="1"></label>
+        <label class="field"><span>${t('fire.whatif.year')}</span><input type="number" class="by-year" value="${s.byYear}" min="${thisYear + 1}" max="${thisYear + 50}" step="1"><small>${t('fire.whatif.year.hint')}</small></label>
         <p class="fire-whatif-result">${
           needed === null
             ? t('fire.whatif.impossible')
@@ -799,18 +799,18 @@ function settingsBlock(m: Model, ctx: ViewContext, s: FireState, open: boolean):
         <summary>${section(t('fire.cfg.title'), t('fire.cfg.sub'))}</summary>
         <h3 class="sub">${t('fire.cfg.goal')}</h3>
         <div class="fields">
-          ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'))}
+          ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'), t('fire.cfg.net.hint'))}
           ${num('rate', t('fire.cfg.rate'), 0.1, '%', t('fire.cfg.rate.hint'))}
           ${num('ceiling', t('fire.cfg.ceiling'), 0.1, '%', t('fire.cfg.ceiling.hint'))}
           ${num('contribution', t('fire.cfg.contribution'), 50, t('fire.unit.month'), t('fire.cfg.contribution.hint'))}
           ${num('ret', t('fire.cfg.ret'), 0.5, '%', t('fire.cfg.ret.hint'))}
-          ${num('inflation', t('fire.cfg.inflation'), 0.1, '%')}
+          ${num('inflation', t('fire.cfg.inflation'), 0.1, '%', t('fire.cfg.inflation.hint'))}
           ${num('birthYear', t('fire.cfg.birthYear'), 1, '', t('fire.cfg.birthYear.hint'))}
         </div>
         <h3 class="sub">${t('fire.cfg.buckets')}</h3>
         <div class="fields">
-          ${num('cashYears', t('fire.cfg.cashYears'), 0.5, t('fire.unit.years'))}
-          ${num('bondYears', t('fire.cfg.bondYears'), 0.5, t('fire.unit.years'))}
+          ${num('cashYears', t('fire.cfg.cashYears'), 0.5, t('fire.unit.years'), t('fire.cfg.cashYears.hint'))}
+          ${num('bondYears', t('fire.cfg.bondYears'), 0.5, t('fire.unit.years'), t('fire.cfg.bondYears.hint'))}
           ${num('drawdownLimit', t('fire.cfg.drawdownLimit'), 1, '%', t('fire.cfg.drawdownLimit.hint'))}
           ${num('cashReturn', t('fire.cfg.cashReturn'), 0.1, '%', t('fire.cfg.nominal.hint'))}
           ${num('bondReturn', t('fire.cfg.bondReturn'), 0.1, '%', t('fire.cfg.nominal.hint'))}
