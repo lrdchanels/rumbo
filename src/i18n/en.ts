@@ -509,6 +509,7 @@ export const en: Messages = {
 
   'settings.plan': 'Target plan',
   'settings.funds': 'Funds and prices',
+  'settings.fire': 'FIRE goal',
   'settings.orders': 'Orders and benchmark',
   'settings.save': 'Save',
   'settings.saved': 'Settings saved.',
@@ -626,6 +627,8 @@ export const en: Messages = {
     'Rumbo is free software under the MIT licence. You can see the code, report a bug or suggest improvements on GitHub.',
   'settings.about.code.open': 'Open on GitHub',
   'fire.title': 'FIRE goal',
+  'fire.configure': 'Configure',
+  'fire.configure.first': 'Set my goal',
   'fire.intro':
     'Measure how far you are from living off your portfolio and organise it in three buckets: cash, quality bonds and equity.',
   'fire.intro.more':
@@ -784,7 +787,8 @@ export const en: Messages = {
   'fire.cmp.worst': 'Worst at the end',
   'fire.cmp.note':
     'Recommended: the one that runs out in the fewest periods; among those, the one with the highest lowest salary, then the fewest years with the salary frozen and, last, the most wealth in the worst. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
-  'fire.cfg.title': 'Settings',
+  'fire.cfg.see': 'See results',
+  'fire.cfg.assign.noData': 'Import your statements to assign each fund to a bucket.',
   'fire.cfg.sub': 'Your goal, the buckets, the simulation, taxes and which fund goes in each bucket.',
   'fire.cfg.goal': 'Goal',
   'fire.cfg.net': 'Net salary',

@@ -68,7 +68,8 @@ src/
                      fire (FIRE goal and three buckets), history (Shiller CSV → yearly US returns,
                      and the checks a download must pass), history-data (the bundled record,
                      generated), synthetic (made-up quotes for the sample portfolio and the browser)
-  views/             summary, plan, fire, evolution, funds, movements, tax, settings
+  views/             summary, plan, fire, evolution, funds, movements, tax, settings (fire-settings:
+                     Settings › FIRE; the FIRE view only shows results)
   styles/            tokens.css (palette, light/dark), base.css (shell), components.css, rumbo.css
 src-tauri/src/
   main.rs            desktop entry: calls rumbo_lib::run()

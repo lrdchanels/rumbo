@@ -16,6 +16,7 @@ import { group, row, type Segment, section, segmented, switchRow } from '../ui/c
 import { date, fundName, number, price } from '../ui/format';
 import { el, esc, html, raw } from '../ui/html';
 import { toast } from '../ui/toast';
+import { fireSection } from './fire-settings';
 import { planErrorText } from './plan';
 import type { View, ViewContext } from './types';
 
@@ -24,6 +25,7 @@ export const GLOBAL_SHORTCUT = 'CommandOrControl+Shift+Space';
 const SECTIONS = [
   { id: 'plan', title: 'settings.plan', render: planSection },
   { id: 'funds', title: 'settings.funds', render: fundsSection },
+  { id: 'fire', title: 'settings.fire', render: fireSection },
   { id: 'orders', title: 'settings.orders', render: ordersSection },
   { id: 'general', title: 'settings.general', render: general },
   { id: 'data', title: 'settings.data', render: dataSection },

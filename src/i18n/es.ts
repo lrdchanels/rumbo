@@ -512,6 +512,7 @@ export const es = {
 
   'settings.plan': 'Plan objetivo',
   'settings.funds': 'Fondos y precios',
+  'settings.fire': 'Objetivo FIRE',
   'settings.orders': 'Órdenes y benchmark',
   'settings.save': 'Guardar',
   'settings.saved': 'Ajustes guardados.',
@@ -629,6 +630,8 @@ export const es = {
     'Rumbo es software libre con licencia MIT. Puedes ver el código, avisar de un error o proponer mejoras en GitHub.',
   'settings.about.code.open': 'Abrir en GitHub',
   'fire.title': 'Objetivo FIRE',
+  'fire.configure': 'Configurar',
+  'fire.configure.first': 'Configurar mi objetivo',
   'fire.intro':
     'Mide cuánto te falta para vivir de tu cartera y organízala en tres cubos: liquidez, renta fija de calidad y renta variable.',
   'fire.intro.more':
@@ -789,7 +792,8 @@ export const es = {
   'fire.cmp.worst': 'Peor al final',
   'fire.cmp.note':
     'Recomendado: el que se agota en menos periodos; entre esos, el de mayor sueldo mínimo, luego el de menos años con el sueldo congelado y, por último, el que deja más patrimonio en el peor. Con menos años se vende más bolsa en las caídas; con más, se renuncia a crecimiento durante décadas. Si prefieres vender menos en caída, uno algo mayor cuesta poco.',
-  'fire.cfg.title': 'Configuración',
+  'fire.cfg.see': 'Ver resultados',
+  'fire.cfg.assign.noData': 'Importa tus extractos para asignar cada fondo a un cubo.',
   'fire.cfg.sub': 'Tu objetivo, los cubos, la simulación, los impuestos y qué fondo va a cada cubo.',
   'fire.cfg.goal': 'Objetivo',
   'fire.cfg.net': 'Sueldo neto',
