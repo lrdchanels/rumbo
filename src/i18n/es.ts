@@ -676,7 +676,7 @@ export const es = {
   'fire.bucket.3': 'Cubo 3: renta variable',
   'fire.buckets.title': 'Cubos',
   'fire.buckets.sub':
-    'Los cubos 1 y 2 se miden en años de retirada bruta: hoy, {gross} al año. Objetivo: {years} años entre los dos. Hasta llegar, todo el capital del sueldo sigue en el cubo 3.',
+    'Los cubos 1 y 2 se miden en años de retirada bruta: hoy, {gross} al año. Objetivo: {years} años entre los dos. Hasta llegar, las aportaciones van al cubo 3.',
   'fire.buckets.today': 'Hoy',
   'fire.buckets.atGoal': 'Al llegar',
   'fire.col.bucket': 'Cubo',
@@ -761,7 +761,7 @@ export const es = {
   'fire.cmp.median': 'Mediana al final',
   'fire.cmp.worst': 'Peor al final',
   'fire.cmp.note':
-    'Recomendado: el tamaño que deja más patrimonio en el peor periodo. Con menos años se vende más bolsa en las caídas; con más, se renuncia a crecimiento durante décadas. Si prefieres vender menos en caída, uno algo mayor cuesta poco.',
+    'Recomendado: el que se agota en menos periodos y, entre esos, el que deja más patrimonio en el peor. Con menos años se vende más bolsa en las caídas; con más, se renuncia a crecimiento durante décadas. Si prefieres vender menos en caída, uno algo mayor cuesta poco.',
   'fire.cfg.title': 'Configuración',
   'fire.cfg.sub': 'Tu objetivo, los cubos, la simulación, los impuestos y qué fondo va a cada cubo.',
   'fire.cfg.goal': 'Objetivo',

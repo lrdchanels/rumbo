@@ -671,7 +671,7 @@ export const en: Messages = {
   'fire.bucket.3': 'Bucket 3: equity',
   'fire.buckets.title': 'Buckets',
   'fire.buckets.sub':
-    'Buckets 1 and 2 are measured in years of gross withdrawal: today, {gross} a year. Goal: {years} years between both. Until the goal, all the capital for the salary stays in bucket 3.',
+    'Buckets 1 and 2 are measured in years of gross withdrawal: today, {gross} a year. Goal: {years} years between both. Until the goal, contributions go to bucket 3.',
   'fire.buckets.today': 'Today',
   'fire.buckets.atGoal': 'At the goal',
   'fire.col.bucket': 'Bucket',
@@ -755,7 +755,7 @@ export const en: Messages = {
   'fire.cmp.median': 'Median at the end',
   'fire.cmp.worst': 'Worst at the end',
   'fire.cmp.note':
-    'Recommended: the size that leaves the most wealth in the worst period. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
+    'Recommended: the one that runs out in the fewest periods and, among those, leaves the most wealth in the worst. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
   'fire.cfg.title': 'Settings',
   'fire.cfg.sub': 'Your goal, the buckets, the simulation, taxes and which fund goes in each bucket.',
   'fire.cfg.goal': 'Goal',
