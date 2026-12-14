@@ -100,7 +100,7 @@ export interface FireConfig {
 export const fireDefaults = (): FireConfig => ({
   net: 0,
   rate: 3,
-  ceiling: 3.5,
+  ceiling: 3,
   contribution: 0,
   ret: 7,
   inflation: 2,

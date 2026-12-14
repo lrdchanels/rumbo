@@ -71,7 +71,7 @@ never race on its temporary file and a power cut leaves the old or the new versi
 
 ## FIRE defaults, tested on resampled history
 
-The strategy defaults (rate 3 %, ceiling 3.5 %, 1 + 5 years in buckets 1 and 2, drawdown limit
+The strategy defaults (rate 3 %, ceiling 3 %, 1 + 5 years in buckets 1 and 2, drawdown limit
 15 %) were checked in December 2026 against two tests, over 24 scenarios (rate 3–3.75 %, 40 and 60
 years, equity haircut 0, 1.5 and 3 points, Spanish tax, half of the capital gain):
 
@@ -85,7 +85,9 @@ What held in both: a drawdown limit of 0–15 % is equivalent (failures 6.2–6.
 worse, and always refilling bucket 2 from bucket 3 is clearly worse (7.8 %). One year of cash is as
 good as half a year; two years cost growth. More defensive years run out less and leave less
 capital: a preference, so the app compares sizes instead of fixing one. A lower ceiling runs out
-less (ceiling = rate: 4.5 %, +0.5: 6.2 %, +1: 8.1 %) at the cost of more frozen years; +0.5 keeps
-the salary steadier for little risk. The fixed mix rebalanced every year runs out slightly less
+less (ceiling = rate: 4.5 %, +0.5: 6.2 %, +1: 8.1 %) at the cost of more frozen years: the default
+ceiling is the rate itself, since running out is the outcome to avoid above all. Even so no setting
+reaches zero (rate 3 %, 60 years: 1.4–1.8 % of the resampled paths), because the salary never falls
+in euros: only a withdrawal capped at a share of the capital left can never run out. The fixed mix rebalanced every year runs out slightly less
 than the buckets (0.1–1 point) and the buckets leave more median capital and sell equity in
 drawdowns about seven times less: that is the baseline row the FIRE view shows.
