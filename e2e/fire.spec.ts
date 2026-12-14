@@ -22,12 +22,15 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await page.locator('input[data-key="ret"]').fill('10');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 
-  await expect(page.getByText('Capital objetivo')).toBeVisible();
+  await expect(page.getByText('Capital objetivo', { exact: true })).toBeVisible();
   await expect(page.getByText('Sueldo posible hoy')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cuándo llegas' })).toBeVisible();
-  await expect(page.getByText(/llegarías en \w+ de \d{4}/).first()).toBeVisible();
+  await expect(page.getByText(/En euros de entonces el objetivo/)).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Traspasos para montar los cubos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu plan en la historia' })).toBeVisible();
+  await expect(page.getByText('Periodos en que se agota')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tamaño de los cubos defensivos' })).toBeVisible();
+  await expect(page.getByText('Recomendado', { exact: true })).toBeVisible();
 
   // Every fund starts in bucket 3; moving one to bucket 1 shows it there.
   const cash = page.locator('.t-buckets tbody tr').first();
@@ -36,9 +39,9 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await page.locator('[data-seg="bucket:XX0000000015"] [data-value="1"]').click();
   await expect(page.locator('.t-buckets tbody tr').first().locator('td').nth(1)).not.toHaveText(/^0\s€$/);
 
-  // A stress sequence repaints the simulation.
-  await page.locator('[data-seg="seq"] [data-value="crash2008"]').click();
-  await expect(page.locator('[data-seg="seq"] [data-value="crash2008"]')).toHaveAttribute(
+  // Another withdrawal path repaints the simulation.
+  await page.locator('[data-seg="path"] [data-value="median"]').click();
+  await expect(page.locator('[data-seg="path"] [data-value="median"]')).toHaveAttribute(
     'aria-checked',
     'true',
   );
