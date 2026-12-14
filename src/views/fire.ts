@@ -136,7 +136,7 @@ type Fire = ReturnType<typeof compute>;
 /** Starting point to measure the pace from: today, with today's capital and expected arrival. */
 function startPoint(m: Model, cfg: FireConfig): NonNullable<FireConfig['start']> {
   const f = compute(m, cfg);
-  return { day: m.today, capital: f.capital, fireMonth: f.acc.fireMonth };
+  return { day: m.today, capital: f.capital, fireMonth: f.acc.fireMonth, values: f.values };
 }
 
 const arrivalMonth = (m: Model, months: number) => monthKey(addMonths(m.today, months));
@@ -589,12 +589,30 @@ async function updateHistory(
   return { text: t('fire.data.updated', { year: lastYear(next) }), updated: true };
 }
 
+/** Which years the record covers, with the button that looks for newer ones. */
+function dataLine(current: Params['history'], ctx: ViewContext): HTMLElement {
+  const line = el(
+    html`<p class="note fire-data">${t('fire.data', { from: current.from, to: lastYear(current) })} <button class="btn small" data-do="fetchHistory">${t('fire.data.fetch')}</button></p>`,
+  );
+  line.querySelector('[data-do="fetchHistory"]')!.addEventListener('click', async (e) => {
+    const b = e.currentTarget as HTMLButtonElement;
+    b.disabled = true;
+    const result = await updateHistory(current);
+    b.disabled = false;
+    toast(result.text, result.error ? 'error' : 'ok');
+    if (result.updated) ctx.rerender();
+  });
+  return line;
+}
+
 function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx: ViewContext) {
   const { p, cfg, acc } = f;
   if (acc.fireMonth === null || !acc.lots.length) {
-    root.append(
-      el(html`<section class="block">${section(t('fire.robust.title'), t('fire.robust.never'))}</section>`),
+    const box = el(
+      html`<section class="block">${section(t('fire.robust.title'), t('fire.robust.never'))}</section>`,
     );
+    box.append(dataLine(p.history, ctx));
+    root.append(box);
     return;
   }
   // The tax limits as they will be at the goal; with a known age the simulation stops at 100.
@@ -643,16 +661,8 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ${fig(t('fire.hist.worst', { years: ps.horizon }), money0(h.worst), t('fire.hist.from', { year: h.worstYear }))}
       </div>
       <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { amount: money0(h.meanTax) })}</p>
-      <p class="note fire-data">${t('fire.data', { from: ps.history.from, to: lastYear(ps.history) })} <button class="btn small" data-do="fetchHistory">${t('fire.data.fetch')}</button></p>
     </section>`);
-  box.querySelector('[data-do="fetchHistory"]')!.addEventListener('click', async (e) => {
-    const b = e.currentTarget as HTMLButtonElement;
-    b.disabled = true;
-    const result = await updateHistory(ps.history);
-    b.disabled = false;
-    toast(result.text, result.error ? 'error' : 'ok');
-    if (result.updated) ctx.rerender();
-  });
+  box.append(dataLine(ps.history, ctx));
 
   const sim = el(html`
     <section class="block">

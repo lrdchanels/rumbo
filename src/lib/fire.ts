@@ -46,6 +46,8 @@ export interface FireStart {
   day: number;
   capital: number;
   fireMonth: number | null;
+  /** Capital in buckets 1, 2 and 3 (a start saved before this existed: all in 3). */
+  values?: [number, number, number];
 }
 
 /** The FIRE plan as the user configures it (percentages as %, money in today's euros). */
@@ -390,19 +392,21 @@ export interface Pace {
   monthsAhead: number | null;
 }
 
-/** Capital the plan expected `months` after the start (nominal) and what it planned to contribute. */
+/** Capital the plan expected `months` after the start (nominal), each bucket at its return, and
+ *  what it planned to contribute (one contribution per full month, into bucket 3). */
 export function expectedAt(
   start: FireStart,
   p: Params,
   months: number,
 ): { expected: number; planned: number } {
-  const monthly = (1 + p.ret) ** (1 / 12) - 1;
-  let expected = start.capital * (1 + monthly) ** months;
+  const grow = (r: number, m: number) => (1 + r) ** (m / 12);
+  const [v1, v2, v3] = start.values ?? [0, 0, start.capital];
+  let expected = v1 * grow(p.cashReturn, months) + v2 * grow(p.bondReturn, months) + v3 * grow(p.ret, months);
   let planned = 0;
-  for (let k = 1; k <= Math.round(months); k++) {
+  for (let k = 1; k <= Math.floor(months + 1e-9); k++) {
     const c = p.contribution * (1 + p.inflation) ** (k / 12);
     planned += c;
-    expected += c * (1 + monthly) ** (months - k);
+    expected += c * grow(p.ret, months - k);
   }
   return { expected, planned };
 }

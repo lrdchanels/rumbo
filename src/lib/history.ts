@@ -44,6 +44,7 @@ export function parseShiller(csv: string): HistoryData {
   const month = new Map<string, { cpi: number; rate: number; price: number; dividend: number | null }>();
   for (const line of lines.slice(1)) {
     const c = line.split(',');
+    if (!/^\d{4}-\d{2}/.test(c[cDate] ?? '')) continue;
     const num = (i: number) => (c[i]?.trim() ? Number(c[i]) : Number.NaN);
     const dividend = num(cDividend);
     month.set((c[cDate] ?? '').slice(0, 7), {

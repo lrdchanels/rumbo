@@ -84,3 +84,11 @@ test('looks for newer historical data and keeps the current one when it is not v
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText(/Datos de Shiller de 1871 a 2026/)).toBeVisible();
 });
+
+test('offers newer historical data even when the goal is out of reach', async ({ page }) => {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
+  await page.locator('input[data-key="net"]').fill('1000000');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Buscar datos nuevos' })).toBeVisible();
+});

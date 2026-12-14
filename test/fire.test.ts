@@ -6,6 +6,7 @@ import {
   atGoal,
   bucketMoves,
   compareSizes,
+  expectedAt,
   fireDefaults,
   gainFor,
   grossFor,
@@ -124,11 +125,31 @@ describe('FIRE: accumulation', () => {
   it('measures the pace against the expected path', () => {
     const p = params({ inflation: 0 });
     const start = { day: 0, capital: 100_000, fireMonth: 200 };
-    const ahead = pace(start, 365, 130_000, 18_000, 186, p);
+    const ahead = pace(start, 366, 130_000, 18_000, 186, p);
     expect(ahead.expected).toBeGreaterThan(100_000 * 1.09);
     expect(ahead.gap).toBeCloseTo(130_000 - ahead.expected);
     expect(ahead.byContributions).toBeCloseTo(0);
     expect(ahead.monthsAhead).toBe(2);
+  });
+
+  it('expects each bucket at its own return, and only the contributions of full months', () => {
+    const p = params({ inflation: 0, ret: 10, cashReturn: 2, contribution: 1000 });
+    const mixed = {
+      day: 0,
+      capital: 100_000,
+      fireMonth: 200,
+      values: [50_000, 0, 50_000] as [number, number, number],
+    };
+    expect(expectedAt(mixed, { ...p, contribution: 0 }, 12).expected).toBeCloseTo(
+      50_000 * 1.02 + 50_000 * 1.1,
+      6,
+    );
+    // A start saved without the buckets: everything at the equity return, as before.
+    const old = { day: 0, capital: 100_000, fireMonth: 200 };
+    expect(expectedAt(old, { ...p, contribution: 0 }, 12).expected).toBeCloseTo(110_000, 6);
+    expect(expectedAt(old, p, 1.6).planned).toBe(1000);
+    expect(expectedAt(old, p, 2).planned).toBe(2000);
+    expect(expectedAt(old, p, 0.9).planned).toBe(0);
   });
 
   it('a fund already in bucket 1 grows at the cash return, not the equity one', () => {
@@ -292,6 +313,12 @@ describe('FIRE: the record download', () => {
     broken.bonds[10] = Number.POSITIVE_INFINITY;
     expect(newerHistory(HISTORY, broken)).toBe(HISTORY);
     expect(newerHistory(HISTORY, HISTORY)).toBe(HISTORY);
+  });
+
+  it('skips blank or stray lines', () => {
+    const lines = csv.trim().split('\n');
+    const messy = [...lines.slice(0, 500), '', ',,,', ...lines.slice(500)].join('\r\n');
+    expect(parseShiller(messy)).toEqual(HISTORY);
   });
 
   it('rejects what is not the Shiller table', () => {

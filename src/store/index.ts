@@ -90,7 +90,9 @@ const validFire = (f: FireConfig) => {
     (start === null ||
       (Number.isInteger(start?.day) &&
         isNum(start.capital) &&
-        (start.fireMonth === null || isNum(start.fireMonth))))
+        (start.fireMonth === null || isNum(start.fireMonth)) &&
+        (start.values === undefined ||
+          (Array.isArray(start.values) && start.values.length === 3 && start.values.every(isNum)))))
   );
 };
 
