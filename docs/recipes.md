@@ -138,3 +138,29 @@ Palette and radius in `src/styles/tokens.css` (light and both dark blocks). Font
 `platform.pickFiles({ filters: [{ name: 'Excel', extensions: ['xls', 'xlsx'] }], multiple: true })`
 returns `[{ name, bytes }]`. Parse `bytes` in a pure function in `src/lib/` and unit-test it with
 fixture files in `test/fixtures/`.
+
+## Update the historical returns (FIRE)
+
+**From the app (no code).** In FIRE → "Tu plan en la historia", the "Buscar datos nuevos" button
+downloads Shiller's data as republished by
+[datasets/s-and-p-500](https://github.com/datasets/s-and-p-500) (one fixed URL: `HISTORY_URL` in
+`src/lib/history.ts` and `src-tauri/src/history.rs`, a test keeps them equal), parses it with
+`parseShiller` and keeps it (store key `historia`) only if `checkHistory` accepts it: same start,
+no fewer years, sane values, the years already known unchanged (but the last two, which Shiller
+revises) and long-run means where they have always been. Otherwise the current data stays and the
+reason is shown.
+
+**In the bundle (for new installs).** `src/lib/history-data.ts` is generated: never edit it by hand.
+
+```sh
+curl -o /tmp/shiller.csv https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv
+node scripts/history.mjs /tmp/shiller.csv > src/lib/history-data.ts && npm run format
+cp /tmp/shiller.csv test/fixtures/shiller.csv
+npm run check
+```
+
+The script uses the same parser and checks as the app. `test/fire.test.ts` checks that the bundled
+data is exactly what the parser makes of `test/fixtures/shiller.csv`, so copy the CSV too. Only
+complete years (January to January, with dividends published) go in. If that repository
+disappears, export the same columns (Date, Consumer Price Index, Long Interest Rate, Real Price,
+Real Dividend) from Shiller's spreadsheet at shillerdata.com, and change the URL in both places.

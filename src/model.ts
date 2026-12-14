@@ -5,6 +5,7 @@
 import { t } from './i18n';
 import { type Day, monthKey, today, yearOf } from './lib/dates';
 import { type ClosedFund, closedFunds, type Position, positions } from './lib/fifo';
+import { bucketOf } from './lib/fire';
 import { irr } from './lib/irr';
 import { type Movement, names, normalise, openIsins } from './lib/movements';
 import {
@@ -274,7 +275,9 @@ export function computeModel(r: LoadedPrices): Model {
   // Plan: configuration errors are shown, they do not break anything.
   const planError = validatePlan(config.plan);
   const classCfg = planError ? [] : planClasses(config.plan);
-  const classes = classCfg.length ? weightsByClass(pos, classCfg, config.orders) : null;
+  // The FIRE cash and bond buckets live apart from the plan: its weights measure bucket 3.
+  const defensive = new Set(pos.map((p) => p.isin).filter((i) => [1, 2].includes(bucketOf(config.fire, i))));
+  const classes = classCfg.length ? weightsByClass(pos, classCfg, config.orders, defensive) : null;
   const groupOf = new Map(classCfg.flatMap((c) => c.isins.map((i) => [i, c.group] as const)));
   const isEtf = (isin: string) => classCfg.some((c) => c.etf && c.isins.includes(isin));
 

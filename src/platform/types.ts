@@ -6,7 +6,13 @@ import type { QuoteSource } from '../lib/prices';
 
 /** Names of the JSON documents the app may store. Must match ALLOWED in src-tauri/src/storage.rs
  *  (a unit test checks it). Add a key in both places to persist a new document. */
-export const STORE_KEYS = ['config', 'movimientos', 'precios_operaciones', 'cache_precios'] as const;
+export const STORE_KEYS = [
+  'config',
+  'movimientos',
+  'precios_operaciones',
+  'cache_precios',
+  'historia',
+] as const;
 export type StoreKey = (typeof STORE_KEYS)[number];
 
 export interface FileFilter {
@@ -89,6 +95,9 @@ export interface Platform {
   readonly quotes: QuoteSource;
   /** The quotes above are made up (browser build): figures of a real portfolio are not real. */
   readonly syntheticQuotes: boolean;
+  /** Shiller's monthly CSV for the FIRE simulation (HISTORY_URL in lib/history.ts), as text. Network
+   *  errors throw an AppError with kind 'offline'. */
+  fetchHistory(): Promise<string>;
   log(level: LogLevel, message: string): void;
 
   /* app */

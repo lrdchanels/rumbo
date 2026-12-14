@@ -49,7 +49,6 @@ interface PlanState {
   projContribution?: number;
   projReturn?: number;
   projYears?: number;
-  projGoal?: number;
 }
 
 const numberField = (
@@ -504,10 +503,11 @@ function weightsBlock(rows: readonly ClassWeight[], o: Orders): HTMLElement {
 function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
   const last12 = m.closedMonths.slice(-12);
   const mean12 = last12.length ? Math.max(last12.reduce((a, x) => a + x, 0) / last12.length, 0) : 0;
-  s.projContribution ??= Math.round(mean12 / 10) * 10;
-  s.projReturn ??= 10;
+  // A configured FIRE plan gives the starting values; its goal and arrival are in the FIRE tab.
+  const fire = store.config.value.fire;
+  s.projContribution ??= fire.net > 0 ? fire.contribution : Math.round(mean12 / 10) * 10;
+  s.projReturn ??= fire.net > 0 ? fire.ret : 10;
   s.projYears ??= 15;
-  s.projGoal ??= 0;
 
   const box = el(html`
     <section class="block proj">
@@ -516,7 +516,6 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
         ${numberField('y-contribution', t('plan.proj.contribution'), s.projContribution, { step: 50, hint: t('plan.proj.contribution.hint') })}
         ${numberField('y-return', t('plan.proj.return'), s.projReturn, { step: 0.5, min: -10, max: 20, hint: t('plan.proj.return.hint') })}
         ${numberField('y-years', t('plan.proj.years'), s.projYears, { step: 1, min: 1, max: 50 })}
-        ${numberField('y-goal', t('plan.proj.goal'), s.projGoal, { step: 10000, hint: t('plan.proj.goal.hint') })}
       </div>
       <div class="chart g-proj"></div>
     </section>`);
@@ -530,7 +529,7 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
     ) as [number[], number[], number[]];
     const days = central.map((_, i) => addMonths(m.today, i));
     const contributed = central.map((_, i) => m.invested + s.projContribution! * i);
-    let reading = t('plan.proj.reading', {
+    const reading = t('plan.proj.reading', {
       contribution: money0(s.projContribution),
       ret: number(s.projReturn, 1),
       count: s.projYears!,
@@ -540,17 +539,6 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
       low: money0(low[months]),
       high: money0(high[months]),
     });
-    const goal = s.projGoal!;
-    if (goal > 0) {
-      if (m.currentValue >= goal) reading += t('plan.proj.goalPassed', { goal: money0(goal) });
-      else {
-        const i = central.findIndex((v) => v >= goal);
-        reading +=
-          i >= 0
-            ? t('plan.proj.goalReached', { goal: money0(goal), month: monthLong(monthKey(days[i]!)) })
-            : t('plan.proj.goalMissed', { goal: money0(goal) });
-      }
-    }
     box.querySelector('.proj-head')!.innerHTML = String(section(t('plan.proj.title'), reading));
     const c = colors();
     const pts = (a: number[]) => a.map((v, i) => [days[i]! * MS_DAY, v]);
@@ -597,16 +585,6 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
           symbol: 'none',
           lineStyle: { color: c.accent, width: 2.5 },
           itemStyle: { color: c.accent },
-          markLine:
-            goal > 0 && goal <= Math.max(...high) * 1.2
-              ? {
-                  silent: true,
-                  symbol: 'none',
-                  lineStyle: { color: c.neutral, type: 'dashed' },
-                  label: { formatter: t('plan.proj.goalLine'), color: c.text2, position: 'insideStartTop' },
-                  data: [{ yAxis: goal }],
-                }
-              : undefined,
         },
         {
           name: nContrib,
@@ -630,7 +608,6 @@ function projectionBlock(root: HTMLElement, m: Model, s: PlanState) {
         s.projContribution = Math.max(n('#y-contribution'), 0);
         s.projReturn = Math.min(Math.max(n('#y-return'), -10), 20);
         s.projYears = Math.min(Math.max(Math.round(n('#y-years')), 1), 50);
-        s.projGoal = Math.max(n('#y-goal'), 0);
         paint();
       }, 250);
     });

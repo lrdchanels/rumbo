@@ -174,15 +174,19 @@ export function withBands(classes: readonly ClassValue[], orders: Orders = ORDER
 
 /**
  * Current value and weight of each plan class against its target. Fixed and tactical classes do
- * not count: weights are over the rest. Open funds outside the plan come out as one more row
- * (OUTSIDE_PLAN) with target 0.
+ * not count: weights are over the rest. Neither do the funds in `exclude` (the FIRE cash and bond
+ * buckets). Open funds outside the plan come out as one more row (OUTSIDE_PLAN) with target 0.
  */
 export function weightsByClass(
   pos: readonly { isin: string; value: number }[],
   classes: readonly PlanClass[],
   orders: Orders = ORDERS,
+  exclude: ReadonlySet<string> = new Set(),
 ): ClassWeight[] {
-  const apart = new Set(classes.filter((c) => c.fixed || c.tactical).flatMap((c) => c.isins));
+  const apart = new Set([
+    ...exclude,
+    ...classes.filter((c) => c.fixed || c.tactical).flatMap((c) => c.isins),
+  ]);
   const inPlan = classes.filter((c) => !c.fixed && !c.tactical);
   const classOf = new Map(inPlan.flatMap((c) => c.isins.map((i) => [i, c.name] as const)));
   const value = new Map<string, number>();

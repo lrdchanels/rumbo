@@ -72,6 +72,9 @@ export const native: Platform = {
       return invoke('yahoo_search', { q });
     },
   },
+  fetchHistory() {
+    return invoke('history_csv');
+  },
   log(level, message) {
     import('@tauri-apps/plugin-log').then((l) => {
       const f = { debug: l.debug, info: l.info, warn: l.warn, error: l.error }[level];

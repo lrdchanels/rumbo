@@ -1,6 +1,7 @@
-// The app's persisted state: `config` (preferences, funds, plan), the `movements` imported from the
-// statements, the `tradePrices` taken from them and the `priceCache` of downloaded quotes; plus
-// backup and restore, and the sample portfolio (in memory only).
+// The app's persisted state: `config` (preferences, funds, plan, FIRE goal), the `movements` imported from the
+// statements, the `tradePrices` taken from them, the `priceCache` of downloaded quotes and the
+// `history` record downloaded for the FIRE simulation; plus backup and restore, and the sample
+// portfolio (in memory only).
 //
 // Storage keys keep Rumbo 0.2's file names (movimientos.json…) so existing data loads in place;
 // version 1 of every document is 0.2's format and store/legacy.ts migrates it.
@@ -9,6 +10,8 @@
 
 import { APP } from '../app.config';
 import { LOCALES, type LocalePreference } from '../i18n';
+import { type Bracket, type FireConfig, fireDefaults } from '../lib/fire';
+import type { HistoryData } from '../lib/history';
 import type { TradePrice } from '../lib/import';
 import type { Movement } from '../lib/movements';
 import { ORDERS, type Orders, type PlanClassConfig } from '../lib/plan';
@@ -50,6 +53,8 @@ export interface Config {
   orders: Orders;
   /** What to compare the portfolio with (a Yahoo ticker). Empty ticker: no benchmark. */
   benchmark: { ticker: string; name: string };
+  /** FIRE goal and the three buckets. */
+  fire: FireConfig;
 }
 
 /** Funds common at MyInvestor with their Yahoo ticker: a starting point edited in Settings. */
@@ -68,6 +73,29 @@ export const KNOWN_FUNDS: readonly FundConfig[] = [
 
 export const DEFAULT_BENCHMARK = { ticker: '0P00000WLG.F', name: 'Vanguard Global Stock Index' };
 
+const validBrackets = (l: Bracket[]) =>
+  Array.isArray(l) &&
+  l.every((b, i) => isNum(b?.rate) && (b.upTo === null ? i === l.length - 1 : isNum(b.upTo)));
+
+const validFire = (f: FireConfig) => {
+  const { taxBrackets, buckets, start, compareYears, ...numbers } = f;
+  return (
+    Object.values(numbers).every(isNum) &&
+    validBrackets(taxBrackets) &&
+    Array.isArray(compareYears) &&
+    compareYears.every(isNum) &&
+    typeof buckets === 'object' &&
+    buckets !== null &&
+    Object.values(buckets).every((b) => [0, 1, 2, 3].includes(b)) &&
+    (start === null ||
+      (Number.isInteger(start?.day) &&
+        isNum(start.capital) &&
+        (start.fireMonth === null || isNum(start.fireMonth)) &&
+        (start.values === undefined ||
+          (Array.isArray(start.values) && start.values.length === 3 && start.values.every(isNum)))))
+  );
+};
+
 const validRule = (r: PlanClassConfig['currency']) =>
   r === null ||
   (typeof r === 'object' &&
@@ -84,6 +112,7 @@ export const configDefaults = (): Config => ({
   plan: [],
   orders: { ...ORDERS },
   benchmark: { ...DEFAULT_BENCHMARK },
+  fire: fireDefaults(),
 });
 
 export const config = new Doc<Config>({
@@ -92,7 +121,7 @@ export const config = new Doc<Config>({
   defaults: configDefaults,
   migrations: { 1: configFromV1 },
   // Restored backups and hand-edited files must hold values the settings UI could produce.
-  validate: ({ preferences: p, funds, plan, orders, benchmark }) =>
+  validate: ({ preferences: p, funds, plan, orders, benchmark, fire }) =>
     THEMES.includes(p.theme) &&
     (p.locale === 'system' || LOCALES.includes(p.locale)) &&
     isBool(p.private) &&
@@ -114,7 +143,8 @@ export const config = new Doc<Config>({
     ) &&
     Object.values(orders).every(isNum) &&
     isStr(benchmark?.ticker) &&
-    isStr(benchmark.name),
+    isStr(benchmark.name) &&
+    validFire(fire),
 });
 
 /* ---------- movements and trade prices ---------- */
@@ -164,10 +194,24 @@ export const priceCache = new Doc<PriceCache>({
     c.meta !== null,
 });
 
+/* ---------- historical record (FIRE) ---------- */
+
+/** A record downloaded from the FIRE tab; null = the one the app ships with. lib/history.ts checks
+ *  its contents before it is used. */
+export const history = new Doc<{ data: HistoryData | null }>({
+  key: 'historia',
+  version: 1,
+  defaults: () => ({ data: null }),
+  validate: ({ data: h }) =>
+    h === null ||
+    (Number.isInteger(h?.from) &&
+      [h.equity, h.bonds, h.cash, h.inflation].every((s) => Array.isArray(s) && s.every(isNum))),
+});
+
 /* ---------- all documents ---------- */
 
-const DOCS = [config, movements, tradePrices, priceCache] as const;
-/** The cache is rebuilt from the network: backups leave it out. */
+const DOCS = [config, movements, tradePrices, priceCache, history] as const;
+/** The cache and the record come from the network again: backups leave them out. */
 const BACKED_UP = [config, movements, tradePrices] as const;
 
 let savedCache: string | null = null;
@@ -178,6 +222,7 @@ export const store = {
   movements,
   tradePrices,
   priceCache,
+  history,
 
   /** True while the sample portfolio is shown: nothing is saved. */
   get demo(): boolean {
@@ -197,8 +242,8 @@ export const store = {
       if (r.status === 'fulfilled') return;
       const d = DOCS[i]!;
       d.reset();
-      // The price cache is rebuilt from the network: overwriting it loses nothing.
-      if (d !== priceCache) d.muted = true;
+      // The price cache and the record come from the network again: overwriting them loses nothing.
+      if (d !== priceCache && d !== history) d.muted = true;
       error ??= r.reason;
     });
     if (error) throw error;
@@ -222,9 +267,10 @@ export const store = {
     savedCache = text;
   },
 
-  /** Shows a portfolio that lives only in memory; your files are not touched. */
+  /** Shows a portfolio that lives only in memory; your files are not touched (the public record
+   *  may still be updated: it is not yours). */
   enterDemo(value: { config: Config; movements: Movement[] }): void {
-    for (const d of DOCS) d.muted = true;
+    for (const d of DOCS) d.muted = d !== history;
     demo = true;
     config.value = value.config;
     movements.value = { movements: value.movements };

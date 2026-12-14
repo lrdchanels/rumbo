@@ -1,0 +1,858 @@
+// FIRE goal and the three-bucket strategy: 1 cash, 2 quality bonds, 3 growth equity.
+//
+// Lots carry their FIFO cost (inherited through fund transfers, from taxReport().open), so the tax
+// of a withdrawal comes from the real gain of the units that would leave, not from an assumed
+// percentage. A transfer between funds is not taxed in Spain (art. 94 LIRPF): when bucket 3 fills
+// buckets 1 and 2, its oldest lots move with their cost, and the cash bucket later realises them.
+//
+//  - Accumulation runs month by month in nominal euros (tax is on nominal gains); each lot grows at
+//    the return of its bucket, the goal and the contribution follow inflation, and results are also
+//    given in today's euros.
+//  - The goal is reached the first month in which `rate` × capital, minus its taxes (income tax on
+//    the gain and, if configured, wealth tax), pays the net salary.
+//  - The withdrawal phase runs year by year over a path of real returns: the configured ones, or
+//    every period of the US record since 1871 (lib/history.ts: the one the app ships with or a
+//    newer download) with equity cut by `equityHaircut`.
+//    Spending leaves bucket 1, bucket 2 refills 1 and bucket 3 refills 2 only while it is not in a
+//    deep drawdown, unless bucket 2 is spent (then only bucket 1 is kept full). The salary keeps
+//    its real value while it fits in the ceiling rate; when it does not, it rises only as far as the
+//    ceiling allows and never goes down in euros.
+// Orientative: no other income, the tax scale of the configuration, yearly steps.
+
+import type { HistoryData } from './history';
+import { BUNDLED_HISTORY } from './history-data';
+import { TOL } from './movements';
+
+/** 0 = outside the FIRE capital. */
+export type Bucket = 0 | 1 | 2 | 3;
+
+/** One bracket of the savings tax scale: `rate` (%) up to `upTo` € (null: no limit). */
+export interface Bracket {
+  upTo: number | null;
+  rate: number;
+}
+
+/** State savings scale (base del ahorro), in force since 2025 (Ley 7/2024). */
+export const SAVINGS_BRACKETS: readonly Bracket[] = [
+  { upTo: 6000, rate: 19 },
+  { upTo: 50000, rate: 21 },
+  { upTo: 200000, rate: 23 },
+  { upTo: 300000, rate: 27 },
+  { upTo: null, rate: 30 },
+];
+
+/** Where the plan started measuring: capital and expected months to the goal on that day. */
+export interface FireStart {
+  day: number;
+  capital: number;
+  fireMonth: number | null;
+  /** Capital in buckets 1, 2 and 3 (a start saved before this existed: all in 3). */
+  values?: [number, number, number];
+}
+
+/** The FIRE plan as the user configures it (percentages as %, money in today's euros). */
+export interface FireConfig {
+  /** Net salary per month; 0 = not configured. */
+  net: number;
+  /** Withdrawal rate per year that sets the goal (%). */
+  rate: number;
+  /** Highest rate taken in bad years to keep the real salary; above it the salary freezes (%). */
+  ceiling: number;
+  /** Contribution per month. */
+  contribution: number;
+  /** Yearly nominal return of bucket 3 (%). */
+  ret: number;
+  inflation: number;
+  /** 0 = unknown. */
+  birthYear: number;
+  cashYears: number;
+  bondYears: number;
+  /** Drawdown of bucket 3 (%) from which it no longer refills bucket 2. */
+  drawdownLimit: number;
+  /** Yearly nominal returns of buckets 1 and 2 (%). */
+  cashReturn: number;
+  bondReturn: number;
+  /** Years of the withdrawal phase. */
+  horizon: number;
+  /** Points a year taken from the historical equity returns (the US beat the world). */
+  equityHaircut: number;
+  /** Total defensive years compared. */
+  compareYears: number[];
+  taxBrackets: Bracket[];
+  /** Wealth tax: exempt amount and average rate (%) over the rest; 0 = not paid. */
+  wealthExempt: number;
+  wealthRate: number;
+  /** Bucket of each ISIN; missing = 3. */
+  buckets: Record<string, Bucket>;
+  start: FireStart | null;
+}
+
+export const fireDefaults = (): FireConfig => ({
+  net: 0,
+  rate: 3,
+  ceiling: 3.5,
+  contribution: 0,
+  ret: 7,
+  inflation: 2,
+  birthYear: 0,
+  cashYears: 1,
+  bondYears: 5,
+  drawdownLimit: 15,
+  cashReturn: 2,
+  bondReturn: 3,
+  horizon: 60,
+  equityHaircut: 1.5,
+  compareYears: [4, 5, 6, 7, 8, 10],
+  taxBrackets: SAVINGS_BRACKETS.map((b) => ({ ...b })),
+  wealthExempt: 700_000,
+  wealthRate: 0,
+  buckets: {},
+  start: null,
+});
+
+export const bucketOf = (c: Pick<FireConfig, 'buckets'>, isin: string): Bucket => c.buckets[isin] ?? 3;
+
+/** Settings the arrival depends on: changing one makes the pace start again. */
+const PLAN_KEYS = [
+  'net',
+  'rate',
+  'contribution',
+  'ret',
+  'inflation',
+  'cashReturn',
+  'bondReturn',
+  'wealthExempt',
+  'wealthRate',
+] as const;
+
+/** Whether `b` changes the plan the pace is measured against (not only how it is shown). */
+export function planChanged(a: FireConfig, b: FireConfig): boolean {
+  const sameBuckets = (x: FireConfig, y: FireConfig) =>
+    Object.keys({ ...x.buckets, ...y.buckets }).every((i) => bucketOf(x, i) === bucketOf(y, i));
+  return (
+    PLAN_KEYS.some((k) => a[k] !== b[k]) ||
+    JSON.stringify(a.taxBrackets) !== JSON.stringify(b.taxBrackets) ||
+    !sameBuckets(a, b)
+  );
+}
+
+/** The configuration ready for calculations: fractions, € per year. */
+export interface Params {
+  net: number;
+  rate: number;
+  ceiling: number;
+  contribution: number;
+  ret: number;
+  inflation: number;
+  cashYears: number;
+  bondYears: number;
+  drawdownLimit: number;
+  cashReturn: number;
+  bondReturn: number;
+  horizon: number;
+  equityHaircut: number;
+  brackets: readonly Bracket[];
+  wealthExempt: number;
+  wealthRate: number;
+  /** Record the historical simulation replays. */
+  history: HistoryData;
+}
+
+/** Brackets by their limit, the one without limit last (a restored file may hold them unsorted). */
+const sortBrackets = (bs: readonly Bracket[]) =>
+  [...bs].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity));
+
+export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY): Params => ({
+  net: c.net * 12,
+  rate: c.rate / 100,
+  ceiling: Math.max(c.ceiling, c.rate) / 100,
+  contribution: c.contribution,
+  ret: c.ret / 100,
+  inflation: c.inflation / 100,
+  cashYears: c.cashYears,
+  bondYears: c.bondYears,
+  drawdownLimit: c.drawdownLimit / 100,
+  cashReturn: c.cashReturn / 100,
+  bondReturn: c.bondReturn / 100,
+  horizon: Math.round(c.horizon),
+  equityHaircut: c.equityHaircut / 100,
+  brackets: sortBrackets(c.taxBrackets),
+  wealthExempt: c.wealthExempt,
+  wealthRate: c.wealthRate / 100,
+  history,
+});
+
+/**
+ * The parameters for the withdrawal phase, whose money is in today's euros: the tax limits (bracket
+ * limits and wealth tax exemption) are fixed in euros, not indexed, so by the goal, `months` away,
+ * they are worth less in today's euros.
+ */
+export function atGoal(p: Params, months: number): Params {
+  const k = (1 + p.inflation) ** (-months / 12);
+  return {
+    ...p,
+    brackets: p.brackets.map((b) => ({ ...b, upTo: b.upTo === null ? null : b.upTo * k })),
+    wealthExempt: p.wealthExempt * k,
+  };
+}
+
+/* ---------- tax ---------- */
+
+/** What the taxes of a year depend on. */
+export type Tax = Pick<Params, 'brackets' | 'wealthExempt' | 'wealthRate'>;
+
+/** Income tax of a yearly gain on the savings scale (a loss pays nothing). */
+export function savingsTax(gain: number, brackets: readonly Bracket[]): number {
+  if (!(gain > 0) || !brackets.length) return 0;
+  let tax = 0;
+  let from = 0;
+  for (const b of brackets) {
+    const to = b.upTo ?? Infinity;
+    tax += ((Math.min(gain, to) - from) * b.rate) / 100;
+    if (gain <= to) return tax;
+    from = to;
+  }
+  return tax + ((gain - from) * brackets[brackets.length - 1]!.rate) / 100;
+}
+
+/**
+ * Wealth tax on `capital` after its joint limit with income tax (art. 31 LIP): both together cannot
+ * exceed 60 % of the taxable income, leaving out gains on assets held over a year and their income
+ * tax, and the cut is at most 80 %. Withdrawals sell the oldest lots (held over a year), the only
+ * income here, so that base is 0 and 20 % of the tax is paid.
+ */
+export const wealthTax = (capital: number, t: Tax): number =>
+  0.2 * t.wealthRate * Math.max(capital - t.wealthExempt, 0);
+
+/* ---------- lots ---------- */
+
+/** Units bought on `day` for `cost`, worth `value`, in a bucket. */
+export interface Lot {
+  day: number;
+  cost: number;
+  value: number;
+  bucket: 1 | 2 | 3;
+}
+
+/** Lots of the funds in a bucket, valued at their last price, oldest first. A lot without cost
+ *  (units that arrived without a purchase) counts as having no gain. */
+export function lotsOf(
+  open: readonly { isin: string; day: number; units: number; cost: number }[],
+  nav: (isin: string) => number,
+  bucket: (isin: string) => Bucket,
+): Lot[] {
+  const lots: Lot[] = [];
+  for (const l of open) {
+    const b = bucket(l.isin);
+    const value = l.units * nav(l.isin);
+    if (b === 0 || l.units <= TOL || !(value > TOL)) continue;
+    lots.push({ day: l.day, cost: Number.isNaN(l.cost) ? value : l.cost, value, bucket: b });
+  }
+  return lots.sort((a, b) => a.day - b.day);
+}
+
+/** Gain of taking `amount` of value FIFO (in the order of `lots`) without touching them. What goes
+ *  beyond the lots has no gain. */
+export function gainFor(lots: readonly Lot[], amount: number): number {
+  let left = amount;
+  let gain = 0;
+  for (const l of lots) {
+    if (left <= TOL) break;
+    if (l.value <= TOL) continue;
+    const f = Math.min(left / l.value, 1);
+    gain += f * (l.value - l.cost);
+    left -= f * l.value;
+  }
+  return gain;
+}
+
+/** Takes `amount` of value FIFO, removing it from `lots`; returns the pieces taken. */
+export function take(lots: Lot[], amount: number): Lot[] {
+  const out: Lot[] = [];
+  let left = amount;
+  while (left > TOL && lots.length) {
+    const l = lots[0]!;
+    if (l.value <= left + TOL) {
+      out.push(lots.shift()!);
+      left -= l.value;
+      continue;
+    }
+    const f = left / l.value;
+    out.push({ ...l, cost: l.cost * f, value: left });
+    l.cost *= 1 - f;
+    l.value -= left;
+    left = 0;
+  }
+  return out;
+}
+
+/** Adds lots to a bucket keeping its queue in acquisition order (a fund keeps the original dates). */
+function put(queue: Lot[], pieces: readonly Lot[], bucket: 1 | 2 | 3): void {
+  for (const p of pieces) {
+    let i = queue.length;
+    while (i > 0 && queue[i - 1]!.day > p.day) i--;
+    queue.splice(i, 0, { ...p, bucket });
+  }
+}
+
+const worth = (lots: readonly Lot[]) => lots.reduce((s, l) => s + l.value, 0);
+
+/** Net that remains of a gross withdrawal after its taxes (`capital` = what the lots are worth). */
+export function netFor(gross: number, lots: readonly Lot[], t: Tax, capital = worth(lots)): number {
+  return gross - savingsTax(gainFor(lots, gross), t.brackets) - wealthTax(capital, t);
+}
+
+/** Gross withdrawal that leaves `net` after taxes (bisection: the net grows with the gross). */
+export function grossFor(net: number, lots: readonly Lot[], t: Tax, capital = worth(lots)): number {
+  if (!(net > 0)) return 0;
+  const top = Math.max(0, ...t.brackets.map((b) => b.rate)) / 100;
+  let lo = net;
+  let hi = (net + t.wealthRate * capital) / Math.max(1 - top, 0.05) + 1;
+  // A scale near 100 % needs more: widen until the net is reached.
+  for (let i = 0; i < 60 && netFor(hi, lots, t, capital) < net; i++) hi *= 2;
+  for (let i = 0; i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (netFor(mid, lots, t, capital) < net) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
+/* ---------- accumulation ---------- */
+
+/** Longest projection: 50 years. */
+export const MAX_MONTHS = 600;
+/** Months drawn after the goal. */
+const AFTER_GOAL = 24;
+const DAYS_PER_MONTH = 30.4375;
+
+export interface Accumulation {
+  /** Capital at the start of each month in today's euros (index 0 = today). */
+  real: number[];
+  /** Months until the goal; null if it is not reached within the projection. */
+  fireMonth: number | null;
+  /** Capital needed at the goal (or today, when it is not reached), in today's euros. */
+  target: number;
+  /** Gross yearly withdrawal that pays the salary, in today's euros. */
+  gross: number;
+  /** Taxes of the first year over the gross. */
+  taxRate: number;
+  /** Lots at the goal in today's euros (cost and value), oldest first. */
+  lots: Lot[];
+}
+
+/**
+ * Month by month: every lot grows at the return of its bucket, then the contribution (indexed to
+ * inflation) comes into bucket 3 as a new lot. `lots` are today's lots, oldest first; `day` is today.
+ */
+export function accumulate(
+  lots: readonly Lot[],
+  p: Params,
+  day: number,
+  { months = MAX_MONTHS, contribution = p.contribution }: { months?: number; contribution?: number } = {},
+): Accumulation {
+  const monthly = [0, p.cashReturn, p.bondReturn, p.ret].map((r) => (1 + r) ** (1 / 12));
+  const queue = lots.filter((l) => l.value > TOL).map((l) => ({ ...l }));
+  const real: number[] = [];
+  let fire: Omit<Accumulation, 'real'> | null = null;
+  let until = months;
+  for (let m = 0; m <= until; m++) {
+    const level = (1 + p.inflation) ** (m / 12);
+    const capital = worth(queue);
+    real.push(capital / level);
+    const need = p.net * level;
+    if (!fire && p.net > 0 && p.rate > 0 && netFor(p.rate * capital, queue, p, capital) >= need - 0.005) {
+      const gross = grossFor(need, queue, p, capital);
+      fire = {
+        fireMonth: m,
+        target: gross / p.rate / level,
+        gross: gross / level,
+        taxRate: gross > 0 ? (gross - need) / gross : 0,
+        lots: queue.map((l) => ({ ...l, cost: l.cost / level, value: l.value / level })),
+      };
+      until = Math.min(months, m + AFTER_GOAL);
+    }
+    if (m === until) break;
+    for (const l of queue) l.value *= monthly[l.bucket]!;
+    const amount = contribution * (1 + p.inflation) ** ((m + 1) / 12);
+    if (amount > 0)
+      queue.push({ day: day + (m + 1) * DAYS_PER_MONTH, cost: amount, value: amount, bucket: 3 });
+  }
+  if (fire) return { real, ...fire };
+  const gross = grossFor(p.net, lots, p);
+  return {
+    real,
+    fireMonth: null,
+    target: p.rate > 0 ? gross / p.rate : Infinity,
+    gross,
+    taxRate: gross > 0 ? (gross - p.net) / gross : 0,
+    lots: [],
+  };
+}
+
+/** Yearly return of bucket 3 that reaches the goal in `months` (null if not even 50 % does). */
+export function requiredReturn(lots: readonly Lot[], p: Params, day: number, months: number): number | null {
+  const reaches = (r: number) => accumulate(lots, { ...p, ret: r }, day, { months }).fireMonth !== null;
+  let lo = -0.2;
+  let hi = 0.5;
+  if (!reaches(hi)) return null;
+  if (reaches(lo)) return lo;
+  for (let i = 0; i < 40; i++) {
+    const mid = (lo + hi) / 2;
+    if (reaches(mid)) hi = mid;
+    else lo = mid;
+  }
+  return hi;
+}
+
+export interface Pace {
+  /** Capital the plan expected today (nominal). */
+  expected: number;
+  /** Capital minus expected: positive = ahead. */
+  gap: number;
+  /** Part of the gap from contributing more (+) or less (−) than planned. */
+  byContributions: number;
+  /** The rest: the market. */
+  byMarket: number;
+  /** Months ahead (+) or behind (−) of the date expected at the start. */
+  monthsAhead: number | null;
+}
+
+/** Capital the plan expected `months` after the start (nominal), each bucket at its return, and
+ *  what it planned to contribute (one contribution per full month, into bucket 3). */
+export function expectedAt(
+  start: FireStart,
+  p: Params,
+  months: number,
+): { expected: number; planned: number } {
+  const grow = (r: number, m: number) => (1 + r) ** (m / 12);
+  const [v1, v2, v3] = start.values ?? [0, 0, start.capital];
+  let expected = v1 * grow(p.cashReturn, months) + v2 * grow(p.bondReturn, months) + v3 * grow(p.ret, months);
+  let planned = 0;
+  for (let k = 1; k <= Math.floor(months + 1e-9); k++) {
+    const c = p.contribution * (1 + p.inflation) ** (k / 12);
+    planned += c;
+    expected += c * grow(p.ret, months - k);
+  }
+  return { expected, planned };
+}
+
+/** Money that came into the FIRE capital after `day`: buys and sales of its funds, transfers
+ *  included (between two of its funds they cancel out; from or to a fund outside they do not). */
+export const contributedSince = (
+  mov: readonly { day: number; isin: string; amount: number }[],
+  day: number,
+  included: (isin: string) => boolean,
+): number => mov.reduce((s, o) => (o.day > day && included(o.isin) ? s + o.amount : s), 0);
+
+/** Months between two days, as accumulate counts them. */
+export const monthsBetween = (from: number, to: number): number => Math.max((to - from) / DAYS_PER_MONTH, 0);
+
+/** Today against the path expected from the starting point. */
+export function pace(
+  start: FireStart,
+  day: number,
+  capital: number,
+  contributed: number,
+  fireMonthNow: number | null,
+  p: Params,
+): Pace {
+  const elapsed = monthsBetween(start.day, day);
+  const { expected, planned } = expectedAt(start, p, elapsed);
+  const gap = capital - expected;
+  const byContributions = contributed - planned;
+  return {
+    expected,
+    gap,
+    byContributions,
+    byMarket: gap - byContributions,
+    monthsAhead:
+      start.fireMonth !== null && fireMonthNow !== null
+        ? Math.round(start.fireMonth - elapsed - fireMonthNow)
+        : null,
+  };
+}
+
+/* ---------- buckets and transfers ---------- */
+
+/** Target of each bucket for a capital and a yearly gross: years of gross in 1 and 2, the rest in 3. */
+export function bucketTargets(capital: number, gross: number, p: Pick<Params, 'cashYears' | 'bondYears'>) {
+  const cash = Math.min(p.cashYears * gross, capital);
+  const bonds = Math.min(p.bondYears * gross, capital - cash);
+  return [cash, bonds, capital - cash - bonds] as const;
+}
+
+export interface SourceFund {
+  isin: string;
+  value: number;
+  /** Plan class, or null outside the plan. */
+  cls: string | null;
+  etf: boolean;
+}
+
+/**
+ * How much leaves each fund of bucket 3 to take out `amount`: from each class its excess over its
+ * plan weight in what remains (so building the buckets also rebalances bucket 3), within a class in
+ * proportion to value. Funds outside the plan weigh 0 and go first. Without weights, in proportion.
+ */
+export function sourceSplit(
+  funds: readonly SourceFund[],
+  weights: ReadonlyMap<string, number>,
+  amount: number,
+): Map<string, number> {
+  const total = funds.reduce((s, f) => s + f.value, 0);
+  const out = new Map<string, number>();
+  if (!(total > 0) || !(amount > 0)) return out;
+  const taken = Math.min(amount, total);
+  const after = total - taken;
+  const groups = new Map<string, SourceFund[]>();
+  for (const f of funds) {
+    const k = f.cls !== null && weights.has(f.cls) ? f.cls : `\0${f.isin}`;
+    groups.set(k, [...(groups.get(k) ?? []), f]);
+  }
+  const weightSum = [...groups.keys()].reduce((s, k) => s + (weights.get(k) ?? 0), 0);
+  const excess = [...groups].map(([k, fs]) => {
+    const v = fs.reduce((s, f) => s + f.value, 0);
+    const w = weightSum > 0 ? (weights.get(k) ?? 0) / weightSum : v / total;
+    return { fs, v, x: Math.max(v - w * after, 0) };
+  });
+  const xSum = excess.reduce((s, g) => s + g.x, 0);
+  for (const g of excess) {
+    const part = xSum > 0 ? (g.x / xSum) * taken : 0;
+    for (const f of g.fs) if (g.v > 0) out.set(f.isin, (part * f.value) / g.v);
+  }
+  return out;
+}
+
+export interface Move {
+  from: string;
+  bucket: 1 | 2;
+  /** Destination fund, or null when the bucket has none yet. */
+  to: string | null;
+  amount: number;
+  /** An ETF cannot be transferred: it is a sale (taxed). */
+  sale: boolean;
+}
+
+/** Transfers from bucket 3 to fill buckets 1 and 2 with `toCash` and `toBonds`. Destinations share
+ *  in proportion to their value (equally when empty). */
+export function bucketMoves(
+  funds: readonly SourceFund[],
+  weights: ReadonlyMap<string, number>,
+  toCash: number,
+  toBonds: number,
+  dest: { 1: readonly { isin: string; value: number }[]; 2: readonly { isin: string; value: number }[] },
+): Move[] {
+  const total = Math.max(toCash, 0) + Math.max(toBonds, 0);
+  const split = sourceSplit(funds, weights, total);
+  const moves: Move[] = [];
+  for (const f of funds) {
+    const s = split.get(f.isin) ?? 0;
+    if (s <= TOL) continue;
+    for (const [bucket, amount] of [
+      [1, toCash],
+      [2, toBonds],
+    ] as const) {
+      const part = (s / total) * Math.max(amount, 0);
+      if (part <= TOL) continue;
+      const ds = dest[bucket];
+      const dv = ds.reduce((a, d) => a + d.value, 0);
+      if (!ds.length) moves.push({ from: f.isin, bucket, to: null, amount: part, sale: f.etf });
+      for (const d of ds) {
+        const w = dv > 0 ? d.value / dv : 1 / ds.length;
+        if (w > 0) moves.push({ from: f.isin, bucket, to: d.isin, amount: part * w, sale: f.etf });
+      }
+    }
+  }
+  return moves;
+}
+
+/* ---------- withdrawal phase ---------- */
+
+/** Real yearly returns of each bucket and the inflation of each year. */
+export interface Path {
+  equity: readonly number[];
+  bonds: readonly number[];
+  cash: readonly number[];
+  inflation: readonly number[];
+}
+
+const real = (nominal: number, inflation: number) => (1 + nominal) / (1 + inflation) - 1;
+
+/** The configured returns, every year. */
+export function objectivePath(p: Params, years: number): Path {
+  const fill = (v: number) => Array<number>(years).fill(v);
+  return {
+    equity: fill(real(p.ret, p.inflation)),
+    bonds: fill(real(p.bondReturn, p.inflation)),
+    cash: fill(real(p.cashReturn, p.inflation)),
+    inflation: fill(p.inflation),
+  };
+}
+
+/** A historical period needs this many real years; the rest is filled with the historical mean. */
+const MIN_REAL_YEARS = 10;
+
+const geoMean = (xs: readonly number[]) =>
+  Math.exp(xs.reduce((s, x) => s + Math.log(1 + x), 0) / xs.length) - 1;
+const KEYS = ['equity', 'bonds', 'cash', 'inflation'] as const;
+const meansCache = new WeakMap<HistoryData, Record<(typeof KEYS)[number], number>>();
+const meansOf = (h: HistoryData) => {
+  let m = meansCache.get(h);
+  if (!m) {
+    m = {
+      equity: geoMean(h.equity),
+      bonds: geoMean(h.bonds),
+      cash: geoMean(h.cash),
+      inflation: geoMean(h.inflation),
+    };
+    meansCache.set(h, m);
+  }
+  return m;
+};
+
+/** The record from `year` on, equity cut by the haircut; past its end, the historical means. */
+export function historicalPath(p: Params, year: number, years: number): Path {
+  const h = p.history;
+  const from = year - h.from;
+  const means = meansOf(h);
+  const series = (key: (typeof KEYS)[number]) =>
+    Array.from({ length: years }, (_, i) => h[key][from + i] ?? means[key]);
+  return {
+    equity: series('equity').map((r) => r - p.equityHaircut),
+    bonds: series('bonds'),
+    cash: series('cash'),
+    inflation: series('inflation'),
+  };
+}
+
+/** Start years of the historical periods. */
+export const historyStarts = (h: HistoryData): number[] =>
+  Array.from({ length: h.equity.length - MIN_REAL_YEARS + 1 }, (_, i) => h.from + i);
+
+export interface WithdrawalYear {
+  year: number;
+  /** Values at the start of the year, before spending, in euros of the start. */
+  cash: number;
+  bonds: number;
+  equity: number;
+  /** Net salary paid and its taxes, in euros of the start. */
+  salary: number;
+  tax: number;
+  /** Gross withdrawal over the capital. */
+  rate: number;
+  /** Years of gross covered by buckets 1 and 2. */
+  covered: number;
+  /** The salary was below its real value (not fully raised with inflation). */
+  frozen: boolean;
+  /** Bucket 3 was sold in a drawdown deeper than the limit (the floor forced it). */
+  soldLow: boolean;
+}
+
+export interface Withdrawal {
+  years: WithdrawalYear[];
+  /** First year in which the capital no longer paid the salary, or null. */
+  depleted: number | null;
+  minCovered: number;
+  soldLow: number;
+  frozen: number;
+  /** Lowest real yearly salary. */
+  minSalary: number;
+  /** Capital in euros of the start after `y` years (the last one when beyond). */
+  wealthAt(y: number): number;
+  meanTax: number;
+}
+
+/**
+ * Year by year from the goal over `path`. `lots` are the lots at the goal in today's euros; what
+ * buckets 1 and 2 lack of `cash` and `bonds` years of gross comes from the oldest lots of bucket 3,
+ * as a transfer would move them.
+ */
+export function withdrawalPhase(
+  lots: readonly Lot[],
+  p: Params,
+  path: Path = objectivePath(p, p.horizon),
+  { cash = p.cashYears, bonds = p.bondYears }: { cash?: number; bonds?: number } = {},
+): Withdrawal {
+  const of = (b: 1 | 2 | 3) => lots.filter((l) => l.bucket === b && l.value > TOL).map((l) => ({ ...l }));
+  const [q1, q2, q3] = [of(1), of(2), of(3)];
+  const g0 = grossFor(p.net, [...q1, ...q2, ...q3], p);
+  put(q1, take(q3, cash * g0 - worth(q1)), 1);
+  put(q2, take(q3, bonds * g0 - worth(q2)), 2);
+
+  const horizon = Math.min(p.horizon, path.equity.length);
+  const years: WithdrawalYear[] = [];
+  const wealth: number[] = [];
+  let level = 1;
+  let salary = p.net;
+  let index = 1;
+  let peak = 1;
+  let depleted: number | null = null;
+  for (let y = 0; y < horizon; y++) {
+    const v1 = worth(q1);
+    const v2 = worth(q2);
+    const v3 = worth(q3);
+    const total = v1 + v2 + v3;
+    wealth.push(total / level);
+    const chain = [...q1, ...q2, ...q3];
+    // The salary keeps its real value while that fits in the ceiling rate; when it does not, it
+    // rises only as far as the ceiling allows, and it never goes down in euros.
+    const target = p.net * level;
+    if (y === 0) salary = target;
+    else salary = Math.max(salary, Math.min(target, netFor(p.ceiling * total, chain, p, total)));
+    const gross = grossFor(salary, chain, p, total);
+    const row: WithdrawalYear = {
+      year: y,
+      cash: v1 / level,
+      bonds: v2 / level,
+      equity: v3 / level,
+      salary: salary / level,
+      tax: (gross - salary) / level,
+      rate: total > 0 ? gross / total : Infinity,
+      covered: gross > 0 ? (v1 + v2) / gross : Infinity,
+      frozen: salary < target - 0.5,
+      soldLow: false,
+    };
+    years.push(row);
+    if (total + TOL < gross) {
+      depleted = y;
+      break;
+    }
+    // Bucket 3 deep in a drawdown (by the returns so far) should not be sold.
+    const deep = index / peak - 1 < -p.drawdownLimit;
+    let left = gross;
+    for (const q of [q1, q2, q3]) {
+      const taken = worth(take(q, left));
+      left -= taken;
+      if (q === q3 && taken > TOL && deep) row.soldLow = true;
+    }
+
+    // A year of returns, nominal: the real return of each bucket and the year's inflation.
+    const infl = path.inflation[y]!;
+    const grow = (q: Lot[], r: number) => {
+      for (const l of q) l.value *= (1 + r) * (1 + infl);
+    };
+    grow(q1, path.cash[y]!);
+    grow(q2, path.bonds[y]!);
+    grow(q3, path.equity[y]!);
+    index *= 1 + path.equity[y]!;
+    peak = Math.max(peak, index);
+    level *= 1 + infl;
+
+    // Refill for next year: bucket 2 from 3 while 3 is not deep in a drawdown; in one, only what
+    // keeps bucket 1 full once bucket 2 is spent (the floor); then bucket 1 from 2.
+    const next = gross * (1 + infl);
+    const defensive = worth(q1) + worth(q2);
+    const want2 = (cash + bonds) * next - defensive;
+    if (want2 > TOL) {
+      if (index / peak - 1 >= -p.drawdownLimit) put(q2, take(q3, want2), 2);
+      else if (defensive < cash * next) {
+        const moved = take(q3, cash * next - defensive);
+        if (moved.length) {
+          put(q2, moved, 2);
+          row.soldLow = true;
+        }
+      }
+    }
+    put(q1, take(q2, cash * next - worth(q1)), 1);
+  }
+  if (depleted === null) wealth.push(worth([...q1, ...q2, ...q3]) / level);
+  else while (wealth.length <= horizon) wealth.push(0);
+
+  return {
+    years,
+    depleted,
+    minCovered: Math.min(...years.map((y) => y.covered)),
+    soldLow: years.filter((y) => y.soldLow).length,
+    frozen: years.filter((y) => y.frozen).length,
+    // A period that runs out does not pay its last salary.
+    minSalary: depleted === null ? Math.min(...years.map((y) => y.salary)) : 0,
+    wealthAt: (y) => wealth[Math.min(Math.max(y, 0), wealth.length - 1)] ?? 0,
+    meanTax: years.length ? years.reduce((s, y) => s + y.tax, 0) / years.length : 0,
+  };
+}
+
+/** What happened over every historical period. */
+export interface HistoryResult {
+  periods: number;
+  depleted: number;
+  /** Mean years per period selling bucket 3 deep in a drawdown. */
+  soldLow: number;
+  /** Mean years with a frozen salary per period. */
+  frozen: number;
+  /** Lowest real yearly salary in any period. */
+  minSalary: number;
+  /** Real capital at the horizon: median and worst, with the start year of each. */
+  median: number;
+  medianYear: number;
+  worst: number;
+  worstYear: number;
+  meanTax: number;
+}
+
+const middle = <T>(xs: readonly T[]) => xs[Math.floor((xs.length - 1) / 2)]!;
+
+/** The withdrawal phase started in every year of the record. */
+export function history(
+  lots: readonly Lot[],
+  p: Params,
+  sizes: { cash?: number; bonds?: number } = {},
+): HistoryResult {
+  const runs = historyStarts(p.history).map((year) => {
+    const w = withdrawalPhase(lots, p, historicalPath(p, year, p.horizon), sizes);
+    return { year, w, end: w.wealthAt(p.horizon) };
+  });
+  const byEnd = [...runs].sort((a, b) => a.end - b.end);
+  const mean = (f: (w: Withdrawal) => number) => runs.reduce((s, r) => s + f(r.w), 0) / runs.length;
+  return {
+    periods: runs.length,
+    depleted: runs.filter((r) => r.w.depleted !== null).length,
+    soldLow: mean((w) => w.soldLow),
+    frozen: mean((w) => w.frozen),
+    minSalary: Math.min(...runs.map((r) => r.w.minSalary)),
+    median: middle(byEnd).end,
+    medianYear: middle(byEnd).year,
+    worst: byEnd[0]!.end,
+    worstYear: byEnd[0]!.year,
+    meanTax: mean((w) => w.meanTax),
+  };
+}
+
+export interface SizeComparison extends HistoryResult {
+  total: number;
+  cash: number;
+  bonds: number;
+  /** Defensive part of the capital at the goal. */
+  defensive: number;
+}
+
+/** The historical record with each total of defensive years: the configured cash years and the rest
+ *  in bonds. */
+export function compareSizes(lots: readonly Lot[], p: Params, totals: readonly number[]): SizeComparison[] {
+  const capital = worth(lots);
+  const gross = grossFor(p.net, lots, p);
+  return [...totals]
+    .sort((a, b) => a - b)
+    .map((total) => {
+      const cash = Math.min(p.cashYears, total);
+      const sizes = { cash, bonds: total - cash };
+      return {
+        total,
+        ...sizes,
+        defensive: capital > 0 ? Math.min((total * gross) / capital, 1) : 0,
+        ...history(lots, p, sizes),
+      };
+    });
+}
+
+/** The size that runs out in the fewest periods and, among those, leaves the most real capital in the
+ *  worst one: fewer defensive years sell more equity in crashes, more years give up growth. The
+ *  smallest one on a tie. */
+export const recommendedSize = (rows: readonly SizeComparison[]): number | null =>
+  rows.reduce<SizeComparison | null>(
+    (best, r) =>
+      !best || r.depleted < best.depleted || (r.depleted === best.depleted && r.worst > best.worst + 0.5)
+        ? r
+        : best,
+    null,
+  )?.total ?? null;
