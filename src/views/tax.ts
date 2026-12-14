@@ -89,7 +89,7 @@ export const tax: View = {
             fmt: (v) => date(v as number | null),
             csv: (v) => date(v as number | null),
           },
-          { key: 'units', title: t('col.units'), num: true, fmt: (v) => units(v as number) },
+          { key: 'units', title: t('col.units'), num: true, minor: true, fmt: (v) => units(v as number) },
           { key: 'cost', title: t('tax.col.cost'), num: true, fmt: (v) => money(v as number) },
           { key: 'proceeds', title: t('tax.col.proceeds'), num: true, fmt: (v) => money(v as number) },
           {
