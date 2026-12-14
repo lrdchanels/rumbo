@@ -730,7 +730,7 @@ export const es = {
   'fire.moves.transfer': 'Traspaso',
   'fire.robust.title': 'Tu plan en la historia',
   'fire.robust.sub':
-    'Tu retirada repetida empezando en cada año de {from} a {to} ({periods} periodos de {years} años), con las rentabilidades reales de EE. UU. (Shiller) y la bolsa recortada {haircut} puntos al año. Lo que pasa de hoy se completa con la media histórica. En euros de hoy.',
+    'Tu retirada repetida empezando en cada año de {from} a {to} ({periods} periodos de {years} años), con las rentabilidades reales de EE. UU. (Shiller) y la bolsa recortada {haircut} puntos al año. Al llegar a {to}, la serie sigue desde {from}, así que todos los periodos tienen sus años buenos y malos. En euros de hoy.',
   'fire.robust.never': 'La simulación de la retirada aparece cuando la proyección alcanza el objetivo.',
   'fire.hist.depleted': 'Periodos en que se agota',
   'fire.hist.depleted.value': '{count} de {periods}',
@@ -776,6 +776,9 @@ export const es = {
   'fire.cmp.sub':
     'Tu plan con distintos años en los cubos 1 y 2 ({cash} en liquidez y el resto en renta fija), sobre los mismos {periods} periodos.',
   'fire.cmp.years': 'Años',
+  'fire.cmp.fixed': 'Sin cubos: {total} en cartera fija',
+  'fire.cmp.fixed.note':
+    'Sin cubos: el mismo reparto entre liquidez, renta fija y bolsa que tu elección al llegar, rebalanceado cada año. Si tus cubos no la mejoran, su ventaja es sobre todo de tranquilidad: no ver que vendes bolsa en las caídas.',
   'fire.cmp.split': '{total} ({cash} + {bonds})',
   'fire.cmp.best': 'Recomendado',
   'fire.cmp.yours': 'Tu elección',
@@ -785,7 +788,7 @@ export const es = {
   'fire.cmp.median': 'Mediana al final',
   'fire.cmp.worst': 'Peor al final',
   'fire.cmp.note':
-    'Recomendado: el que se agota en menos periodos y, entre esos, el que deja más patrimonio en el peor. Con menos años se vende más bolsa en las caídas; con más, se renuncia a crecimiento durante décadas. Si prefieres vender menos en caída, uno algo mayor cuesta poco.',
+    'Recomendado: el que se agota en menos periodos; entre esos, el de mayor sueldo mínimo, luego el de menos años con el sueldo congelado y, por último, el que deja más patrimonio en el peor. Con menos años se vende más bolsa en las caídas; con más, se renuncia a crecimiento durante décadas. Si prefieres vender menos en caída, uno algo mayor cuesta poco.',
   'fire.cfg.title': 'Configuración',
   'fire.cfg.sub': 'Tu objetivo, los cubos, la simulación, los impuestos y qué fondo va a cada cubo.',
   'fire.cfg.goal': 'Objetivo',

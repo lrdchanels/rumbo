@@ -154,13 +154,14 @@ a unit test checks they match).
   transfers), the configurable savings scale and an optional wealth tax with its joint limit;
   accumulation is monthly and nominal (each lot at its bucket's return), shown in today's euros.
   The withdrawal phase is yearly over a path of real returns: the configured ones or every period
-  of the record (Shiller's US data since 1871, equity cut by a configurable haircut): the bundled
+  of the record (Shiller's US data since 1871, read as a circle past its last year so no period is padded with a flat mean; equity cut by a configurable haircut): the bundled
   `lib/history-data.ts`, or a newer one downloaded from the FIRE view (store key `historia`) that
   passes `checkHistory`. Tax limits are fixed in euros, so `atGoal` deflates them to the goal.
   Wealth tax pays 20 % of its quota (joint limit, art. 31 LIP). Bucket 3 refills 2 only outside a deep drawdown unless bucket 2 is spent;
   the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and never falls
-  in euros. The recommended bucket size runs out in the fewest periods, then has the most real wealth in the
-  worst one.
+  in euros. The recommended bucket size runs out in the fewest periods, then has the highest lowest salary,
+  the fewest frozen years and the most real wealth in the worst one. A fixed portfolio with the same
+  parts, rebalanced yearly (`fixedMix`), is shown as the baseline the buckets must beat.
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
 - Prices (`lib/prices.ts`): configured ticker → ISIN as ticker → Yahoo search → your trade prices

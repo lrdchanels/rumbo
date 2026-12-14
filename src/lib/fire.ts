@@ -12,7 +12,7 @@
 //    the gain and, if configured, wealth tax), pays the net salary.
 //  - The withdrawal phase runs year by year over a path of real returns: the configured ones, or
 //    every period of the US record since 1871 (lib/history.ts: the one the app ships with or a
-//    newer download) with equity cut by `equityHaircut`.
+//    newer download, read as a circle past its last year) with equity cut by `equityHaircut`.
 //    Spending leaves bucket 1, bucket 2 refills 1 and bucket 3 refills 2 only while it is not in a
 //    deep drawdown, unless bucket 2 is spent (then only bucket 1 is kept full). The salary keeps
 //    its real value while it fits in the ceiling rate; when it does not, it rises only as far as the
@@ -679,34 +679,17 @@ export function objectivePath(p: Params, years: number): Path {
   };
 }
 
-/** A historical period needs this many real years; the rest is filled with the historical mean. */
-const MIN_REAL_YEARS = 10;
-
-const geoMean = (xs: readonly number[]) =>
-  Math.exp(xs.reduce((s, x) => s + Math.log(1 + x), 0) / xs.length) - 1;
-const KEYS = ['equity', 'bonds', 'cash', 'inflation'] as const;
-const meansCache = new WeakMap<HistoryData, Record<(typeof KEYS)[number], number>>();
-const meansOf = (h: HistoryData) => {
-  let m = meansCache.get(h);
-  if (!m) {
-    m = {
-      equity: geoMean(h.equity),
-      bonds: geoMean(h.bonds),
-      cash: geoMean(h.cash),
-      inflation: geoMean(h.inflation),
-    };
-    meansCache.set(h, m);
-  }
-  return m;
-};
-
-/** The record from `year` on, equity cut by the haircut; past its end, the historical means. */
+/**
+ * The record from `year` on, equity cut by the haircut. Past its last year it goes on from its first
+ * one (a circular record), so every period is made of real years with their ups and downs: filling it
+ * with the mean would take the sequence risk out of the recent periods.
+ */
 export function historicalPath(p: Params, year: number, years: number): Path {
   const h = p.history;
+  const n = h.equity.length;
   const from = year - h.from;
-  const means = meansOf(h);
-  const series = (key: (typeof KEYS)[number]) =>
-    Array.from({ length: years }, (_, i) => h[key][from + i] ?? means[key]);
+  const series = (key: 'equity' | 'bonds' | 'cash' | 'inflation') =>
+    Array.from({ length: years }, (_, i) => h[key][(((from + i) % n) + n) % n]!);
   return {
     equity: series('equity').map((r) => r - p.equityHaircut),
     bonds: series('bonds'),
@@ -715,9 +698,9 @@ export function historicalPath(p: Params, year: number, years: number): Path {
   };
 }
 
-/** Start years of the historical periods. */
+/** Start years of the historical periods: every year of the record. */
 export const historyStarts = (h: HistoryData): number[] =>
-  Array.from({ length: h.equity.length - MIN_REAL_YEARS + 1 }, (_, i) => h.from + i);
+  Array.from({ length: h.equity.length }, (_, i) => h.from + i);
 
 export interface WithdrawalYear {
   year: number;
@@ -752,6 +735,34 @@ export interface Withdrawal {
   meanTax: number;
 }
 
+/** Sizes of buckets 1 and 2 in years of gross; `fixed` replaces the buckets by a portfolio with the
+ *  same parts at the goal, rebalanced every year (the baseline the buckets are compared with). */
+export interface Sizes {
+  cash?: number;
+  bonds?: number;
+  fixed?: boolean;
+}
+
+/** Moves value between buckets until each holds `share` of the total, oldest lots first (transfers).
+ *  Returns what left bucket 3. */
+function rebalance(qs: readonly [Lot[], Lot[], Lot[]], share: readonly [number, number, number]): number {
+  const total = qs.reduce((s, q) => s + worth(q), 0);
+  const over = qs.map((q, i) => worth(q) - share[i]! * total);
+  const moved: Lot[] = [];
+  let out3 = 0;
+  qs.forEach((q, i) => {
+    if (over[i]! > TOL) {
+      const pieces = take(q, over[i]!);
+      if (i === 2) out3 = worth(pieces);
+      moved.push(...pieces);
+    }
+  });
+  qs.forEach((q, i) => {
+    if (over[i]! < -TOL) put(q, take(moved, -over[i]!), (i + 1) as 1 | 2 | 3);
+  });
+  return out3;
+}
+
 /**
  * Year by year from the goal over `path`. `lots` are the lots at the goal in today's euros; what
  * buckets 1 and 2 lack of `cash` and `bonds` years of gross comes from the oldest lots of bucket 3,
@@ -761,13 +772,16 @@ export function withdrawalPhase(
   lots: readonly Lot[],
   p: Params,
   path: Path = objectivePath(p, p.horizon),
-  { cash = p.cashYears, bonds = p.bondYears }: { cash?: number; bonds?: number } = {},
+  { cash = p.cashYears, bonds = p.bondYears, fixed = false }: Sizes = {},
 ): Withdrawal {
   const of = (b: 1 | 2 | 3) => lots.filter((l) => l.bucket === b && l.value > TOL).map((l) => ({ ...l }));
   const [q1, q2, q3] = [of(1), of(2), of(3)];
   const g0 = grossFor(p.net, [...q1, ...q2, ...q3], p);
   put(q1, take(q3, cash * g0 - worth(q1)), 1);
   put(q2, take(q3, bonds * g0 - worth(q2)), 2);
+  const t0 = worth(q1) + worth(q2) + worth(q3);
+  const share: [number, number, number] =
+    t0 > 0 ? [worth(q1) / t0, worth(q2) / t0, worth(q3) / t0] : [0, 0, 1];
 
   const horizon = Math.min(p.horizon, path.equity.length);
   const years: WithdrawalYear[] = [];
@@ -828,6 +842,11 @@ export function withdrawalPhase(
     peak = Math.max(peak, index);
     level *= 1 + infl;
 
+    // The baseline: back to the parts it had at the goal, whatever the market did.
+    if (fixed) {
+      if (rebalance([q1, q2, q3], share) > TOL && index / peak - 1 < -p.drawdownLimit) row.soldLow = true;
+      continue;
+    }
     // Refill for next year: bucket 2 from 3 while 3 is not deep in a drawdown; in one, only what
     // keeps bucket 1 full once bucket 2 is spent (the floor); then bucket 1 from 2.
     const next = gross * (1 + infl);
@@ -882,11 +901,7 @@ export interface HistoryResult {
 const middle = <T>(xs: readonly T[]) => xs[Math.floor((xs.length - 1) / 2)]!;
 
 /** The withdrawal phase started in every year of the record. */
-export function history(
-  lots: readonly Lot[],
-  p: Params,
-  sizes: { cash?: number; bonds?: number } = {},
-): HistoryResult {
+export function history(lots: readonly Lot[], p: Params, sizes: Sizes = {}): HistoryResult {
   const runs = historyStarts(p.history).map((year) => {
     const w = withdrawalPhase(lots, p, historicalPath(p, year, p.horizon), sizes);
     return { year, w, end: w.wealthAt(p.horizon) };
@@ -913,35 +928,48 @@ export interface SizeComparison extends HistoryResult {
   bonds: number;
   /** Defensive part of the capital at the goal. */
   defensive: number;
+  /** The baseline without buckets: the same parts, rebalanced every year. */
+  fixed?: boolean;
 }
 
-/** The historical record with each total of defensive years: the configured cash years and the rest
- *  in bonds. */
-export function compareSizes(lots: readonly Lot[], p: Params, totals: readonly number[]): SizeComparison[] {
+/** The historical record with `total` defensive years: the configured cash years and the rest in
+ *  bonds; with `fixed`, as a portfolio rebalanced every year instead of buckets. */
+function sizeRow(lots: readonly Lot[], p: Params, total: number, fixed = false): SizeComparison {
   const capital = worth(lots);
   const gross = grossFor(p.net, lots, p);
-  return [...totals]
-    .sort((a, b) => a - b)
-    .map((total) => {
-      const cash = Math.min(p.cashYears, total);
-      const sizes = { cash, bonds: total - cash };
-      return {
-        total,
-        ...sizes,
-        defensive: capital > 0 ? Math.min((total * gross) / capital, 1) : 0,
-        ...history(lots, p, sizes),
-      };
-    });
+  const cash = Math.min(p.cashYears, total);
+  const sizes = { cash, bonds: total - cash };
+  return {
+    total,
+    ...sizes,
+    defensive: capital > 0 ? Math.min((total * gross) / capital, 1) : 0,
+    ...history(lots, p, { ...sizes, fixed }),
+    ...(fixed ? { fixed } : {}),
+  };
 }
 
-/** The size that runs out in the fewest periods and, among those, leaves the most real capital in the
- *  worst one: fewer defensive years sell more equity in crashes, more years give up growth. The
- *  smallest one on a tie. */
+/** The historical record with each total of defensive years. */
+export const compareSizes = (lots: readonly Lot[], p: Params, totals: readonly number[]): SizeComparison[] =>
+  [...totals].sort((a, b) => a - b).map((total) => sizeRow(lots, p, total));
+
+/** The baseline for the configured sizes: no buckets, the same parts rebalanced every year. */
+export const fixedMix = (lots: readonly Lot[], p: Params): SizeComparison =>
+  sizeRow(lots, p, p.cashYears + p.bondYears, true);
+
+/** Order of preference between two sizes: negative when `a` is better. */
+const prefer = (a: SizeComparison, b: SizeComparison): number =>
+  a.depleted - b.depleted ||
+  // A salary that falls hurts more than an inheritance that is smaller: 1 € a month is a difference.
+  (Math.abs(a.minSalary - b.minSalary) > 12 ? b.minSalary - a.minSalary : 0) ||
+  (Math.abs(a.frozen - b.frozen) > 0.05 ? a.frozen - b.frozen : 0) ||
+  (Math.abs(a.worst - b.worst) > 0.5 ? b.worst - a.worst : 0);
+
+/** The size that runs out in the fewest periods; then the highest lowest salary, the fewest years
+ *  with it frozen and the most real capital in the worst period: fewer defensive years sell more
+ *  equity in crashes, more years give up growth. The smallest one on a tie. The baseline is not a
+ *  size. */
 export const recommendedSize = (rows: readonly SizeComparison[]): number | null =>
-  rows.reduce<SizeComparison | null>(
-    (best, r) =>
-      !best || r.depleted < best.depleted || (r.depleted === best.depleted && r.worst > best.worst + 0.5)
-        ? r
-        : best,
-    null,
-  )?.total ?? null;
+  rows
+    .filter((r) => !r.fixed)
+    .reduce<SizeComparison | null>((best, r) => (!best || prefer(r, best) < 0 ? r : best), null)?.total ??
+  null;

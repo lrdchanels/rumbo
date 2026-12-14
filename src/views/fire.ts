@@ -18,6 +18,7 @@ import {
   contributedSince,
   expectedAt,
   type FireConfig,
+  fixedMix,
   gainFor,
   grossFor,
   historicalPath,
@@ -579,7 +580,12 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
 /* ---------- robustness ---------- */
 
 /** The historical record and the comparison of sizes take a moment: kept while nothing changes. */
-let cached: { key: string; hist: ReturnType<typeof history>; sizes: SizeComparison[] } | null = null;
+let cached: {
+  key: string;
+  hist: ReturnType<typeof history>;
+  sizes: SizeComparison[];
+  fixed: SizeComparison;
+} | null = null;
 
 function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) {
   const key = JSON.stringify([
@@ -587,7 +593,13 @@ function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) 
     totals,
     lots.map((l) => [l.day, l.cost, l.value, l.bucket]),
   ]);
-  if (cached?.key !== key) cached = { key, hist: history(lots, p), sizes: compareSizes(lots, p, totals) };
+  if (cached?.key !== key)
+    cached = {
+      key,
+      hist: history(lots, p),
+      sizes: compareSizes(lots, p, totals),
+      fixed: fixedMix(lots, p),
+    };
   return cached;
 }
 
@@ -655,7 +667,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     ...atGoal(p, acc.fireMonth),
     horizon: ageStart === null ? p.horizon : Math.max(Math.min(p.horizon, 100 - ageStart), 1),
   };
-  const { hist: h, sizes } = historical(acc.lots, ps, cfg.compareYears);
+  const { hist: h, sizes, fixed } = historical(acc.lots, ps, cfg.compareYears);
   const starts = historyStarts(ps.history);
   const fig = (label: string, value: string, note = '', cls = '') =>
     html`<div class="fig"><span>${label}</span><b class="${cls}">${value}</b>${note ? html`<small>${note}</small>` : ''}</div>`;
@@ -744,7 +756,9 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
           key: 'total',
           title: t('fire.cmp.years'),
           fmt: (v, r) =>
-            html`${t('fire.cmp.split', { total: number(v as number, 1), cash: number(r.cash, 1), bonds: number(r.bonds, 1) })}${r.total === best ? chip(t('fire.cmp.best'), 'up') : ''}${Math.abs(r.total - mine) < 1e-9 ? chip(t('fire.cmp.yours'), 'neutral') : ''}`,
+            r.fixed
+              ? t('fire.cmp.fixed', { total: number(v as number, 1) })
+              : html`${t('fire.cmp.split', { total: number(v as number, 1), cash: number(r.cash, 1), bonds: number(r.bonds, 1) })}${r.total === best ? chip(t('fire.cmp.best'), 'up') : ''}${Math.abs(r.total - mine) < 1e-9 ? chip(t('fire.cmp.yours'), 'neutral') : ''}`,
         },
         { key: 'defensive', title: t('fire.cmp.defensive'), num: true, fmt: (v) => percent(v as number, 0) },
         { key: 'soldLow', title: t('fire.cmp.soldLow'), num: true, fmt: (v) => number(v as number, 1) },
@@ -757,9 +771,10 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         { key: 'median', title: t('fire.cmp.median'), num: true, fmt: (v) => money0(v as number) },
         { key: 'worst', title: t('fire.cmp.worst'), num: true, fmt: (v) => money0(v as number) },
       ],
-      sizes,
+      [...sizes, fixed],
     ),
     el(html`<p class="note">${t('fire.cmp.note')}</p>`),
+    el(html`<p class="note">${t('fire.cmp.fixed.note')}</p>`),
   );
 }
 
