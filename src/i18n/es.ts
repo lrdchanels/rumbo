@@ -353,6 +353,8 @@ export const es = {
   'plan.rebalance.title': 'Rebalanceo',
   'plan.rebalance.transfers':
     'Con la aportación de este mes, haz también estos traspasos entre fondos. No tributan y devuelven el plan a su objetivo en pocas órdenes.',
+  'plan.rebalance.byContribution':
+    'Con la aportación de este mes los fondos vuelven a banda: no hace falta traspasar.',
   'plan.rebalance.inBand': 'Todo está en banda: este mes no hace falta traspasar.',
   'plan.rebalance.fundsInBand': 'Los fondos están en banda.',
   'plan.rebalance.noDonor':
@@ -819,7 +821,8 @@ export const es = {
   'fire.cfg.inflation': 'Inflación',
   'fire.cfg.inflation.hint': 'Anual; sirve para pasar los importes futuros a euros de hoy.',
   'fire.cfg.birthYear': 'Año de nacimiento',
-  'fire.cfg.birthYear.hint': 'Para ver tu edad al llegar y acotar el horizonte; 0 para no usarlo.',
+  'fire.cfg.birthYear.hint':
+    'Para ver tu edad al llegar, acotar el horizonte a los 100 años y subir el mínimo personal a los 65 y 75; 0 para no usarlo.',
   'fire.cfg.buckets': 'Cubos y retirada',
   'fire.cfg.cashYears': 'Cubo 1: liquidez',
   'fire.cfg.cashYears.hint': 'Años de sueldo bruto en efectivo para los gastos del día a día.',
@@ -866,6 +869,7 @@ export const es = {
   'fire.cfg.saved': 'Plan FIRE guardado.',
   'fire.cfg.savedRestarted': 'Plan FIRE guardado. El ritmo se mide desde hoy porque ha cambiado el plan.',
   'fire.cfg.invalid': 'Revisa los valores: deben ser números positivos.',
+  'fire.cfg.invalidBirthYear': 'El año de nacimiento debe ser un año entre 1900 y el actual, o 0.',
   'fire.unit.month': '€/mes',
   'fire.unit.years': 'años',
   'backup.fileName': 'rumbo-copia-{date}.json',

@@ -550,6 +550,9 @@ describe('Plan', () => {
     expect([t[0]!.from, t[0]!.to]).toEqual(['Value', 'Global']);
     near(t[0]!.amount, 120);
     expect(transfers(weightsByClass(pos({ G1: 600, V: 300, O: 100 }), target()))).toHaveLength(0);
+    // Nothing under the minimum order: 120 € is enough for 100, not for 150.
+    expect(transfers(c, 100)).toHaveLength(1);
+    expect(transfers(c, 150)).toHaveLength(0);
   });
 
   it('months until back in band', () => {

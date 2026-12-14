@@ -349,6 +349,8 @@ export const en: Messages = {
   'plan.rebalance.title': 'Rebalancing',
   'plan.rebalance.transfers':
     'With this month’s contribution, also make these transfers between funds. They are not taxed and bring the plan back to target in few orders.',
+  'plan.rebalance.byContribution':
+    "With this month's contribution the funds are back in band: no transfers needed.",
   'plan.rebalance.inBand': 'Everything is in band: no transfers needed this month.',
   'plan.rebalance.fundsInBand': 'The funds are in band.',
   'plan.rebalance.noDonor':
@@ -814,7 +816,8 @@ export const en: Messages = {
   'fire.cfg.inflation': 'Inflation',
   'fire.cfg.inflation.hint': 'Yearly; used to show future amounts in today’s euros.',
   'fire.cfg.birthYear': 'Year of birth',
-  'fire.cfg.birthYear.hint': 'To show your age at the goal and cap the horizon; 0 to leave it out.',
+  'fire.cfg.birthYear.hint':
+    'To show your age at the goal, end the horizon at 100 and raise the personal allowance at 65 and 75; 0 to leave it out.',
   'fire.cfg.buckets': 'Buckets and withdrawal',
   'fire.cfg.cashYears': 'Bucket 1: cash',
   'fire.cfg.cashYears.hint': 'Years of gross salary in cash for everyday spending.',
@@ -861,6 +864,7 @@ export const en: Messages = {
   'fire.cfg.saved': 'FIRE plan saved.',
   'fire.cfg.savedRestarted': 'FIRE plan saved. The pace is measured from today because the plan changed.',
   'fire.cfg.invalid': 'Check the values: they must be positive numbers.',
+  'fire.cfg.invalidBirthYear': 'The year of birth must be a year between 1900 and this one, or 0.',
   'fire.unit.month': '€/month',
   'fire.unit.years': 'years',
   'backup.fileName': 'rumbo-backup-{date}.json',

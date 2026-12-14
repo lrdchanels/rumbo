@@ -317,11 +317,13 @@ export interface Transfer {
 
 /**
  * Transfers to rebalance: from what is out of band above target to what is below, pairing largest
- * with largest (few orders). ETFs do not allow transfers.
+ * with largest (few orders). ETFs do not allow transfers. No order below `minimum` (what a class
+ * lacks under it is left to the contributions).
  */
-export function transfers(classes: readonly ClassWeight[]): Transfer[] {
+export function transfers(classes: readonly ClassWeight[], minimum = 0): Transfer[] {
   const funds = classes.filter((c) => !c.etf);
-  const sort = (l: [string, number][]) => l.filter(([, v]) => v > TOL).sort((a, b) => a[1] - b[1]);
+  const floor = Math.max(minimum, TOL);
+  const sort = (l: [string, number][]) => l.filter(([, v]) => v >= floor).sort((a, b) => a[1] - b[1]);
   let over = sort(funds.filter((c) => c.outOfBand && -c.toTarget > 0).map((c) => [c.name, -c.toTarget]));
   let under = sort(funds.filter((c) => c.toTarget > 0).map((c) => [c.name, c.toTarget]));
   const orders: Transfer[] = [];

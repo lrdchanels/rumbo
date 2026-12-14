@@ -19,6 +19,7 @@ import {
   toUnits,
   transfers,
   wholeEuros,
+  withBands,
 } from '../lib/plan';
 import { type Model, nameOf } from '../model';
 import { store } from '../store';
@@ -395,16 +396,24 @@ function computeAndPaint(root: HTMLElement, m: Model, ctx: ViewContext, o: Order
   root.append(weightsBlock(rows, o));
 
   /* ---------- rebalancing ---------- */
-  const out = rows.filter((x) => x.outOfBand && !x.etf);
+  // The transfers go with this month's orders: measured once the contribution is in, so a class the
+  // contribution already brings to its target does not receive it twice.
+  const after = withBands(
+    rows.map((x) => ({ ...x, value: x.value + x.amount })),
+    o,
+  );
+  const out = after.filter((x) => x.outOfBand && !x.etf);
   const etfOut = rows.filter((x) => x.outOfBand && x.etf).map((x) => className(x.name));
-  const moves = transfers(rows);
+  const moves = transfers(after, s.minFunds ?? 0);
   const lead = moves.length
     ? t('plan.rebalance.transfers')
-    : !out.length && !etfOut.length
-      ? t('plan.rebalance.inBand')
-      : !out.length
-        ? t('plan.rebalance.fundsInBand')
-        : t('plan.rebalance.noDonor');
+    : rows.some((x) => x.outOfBand && !x.etf) && !out.length
+      ? t('plan.rebalance.byContribution')
+      : !out.length && !etfOut.length
+        ? t('plan.rebalance.inBand')
+        : !out.length
+          ? t('plan.rebalance.fundsInBand')
+          : t('plan.rebalance.noDonor');
   const rbNotes: string[] = [];
   if (etfOut.length) rbNotes.push(t('plan.rebalance.etf', { count: etfOut.length, classes: list(etfOut) }));
   if (rows.some((x) => x.outOfBand) && rest > 0) {

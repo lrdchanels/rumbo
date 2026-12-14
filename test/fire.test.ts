@@ -183,10 +183,72 @@ describe('FIRE: buckets', () => {
       ]),
       200,
     );
-    // After: 900, World 720 (has 700), Emerging 180 (has 300), gold 0 (has 100).
+    // Gold is outside the plan: it leaves first. Then World (700) is under 80 % of what remains and
+    // Emerging over: Emerging gives the other 100, leaving 700/200, the closest to 80/20.
     expect(s.get('W') ?? 0).toBeCloseTo(0);
-    expect(s.get('E')!).toBeCloseTo((120 / 220) * 200);
-    expect(s.get('G')!).toBeCloseTo((100 / 220) * 200);
+    expect(s.get('E')!).toBeCloseTo(100);
+    expect(s.get('G')!).toBeCloseTo(100);
+  });
+
+  it('a fund outside the plan is emptied before any class gives', () => {
+    const w = new Map([
+      ['A', 0.6],
+      ['B', 0.4],
+    ]);
+    const fs = [
+      { isin: 'O', value: 10, cls: null, etf: false },
+      { isin: 'A', value: 60, cls: 'A', etf: false },
+      { isin: 'B', value: 30, cls: 'B', etf: false },
+    ];
+    const s = sourceSplit(fs, w, 10);
+    expect(s.get('O')!).toBeCloseTo(10);
+    expect(s.get('A') ?? 0).toBeCloseTo(0);
+    // Less than the outside fund holds: only it gives.
+    expect(sourceSplit(fs, w, 4).get('O')!).toBeCloseTo(4);
+    expect(sourceSplit(fs, w, 4).get('A') ?? 0).toBeCloseTo(0);
+  });
+
+  it('brings the classes as close to their weights as taking out allows', () => {
+    const w = new Map([
+      ['A', 0.4],
+      ['B', 0.3],
+      ['C', 0.3],
+    ]);
+    const fs = [
+      { isin: 'A', value: 50, cls: 'A', etf: false },
+      { isin: 'B', value: 40, cls: 'B', etf: false },
+      { isin: 'C', value: 10, cls: 'C', etf: false },
+    ];
+    // 80 remain; C (10) cannot grow, so A and B share 70 at 40:30.
+    const s = sourceSplit(fs, w, 20);
+    expect(s.get('A')!).toBeCloseTo(10);
+    expect(s.get('B')!).toBeCloseTo(10);
+    expect(s.get('C') ?? 0).toBeCloseTo(0);
+    // Random cases: exactly the amount leaves, no fund gives more than it has.
+    let seed = 7;
+    const rnd = () => {
+      seed = (seed * 16807) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let k = 0; k < 200; k++) {
+      const n = 1 + Math.floor(rnd() * 5);
+      const funds = Array.from({ length: n }, (_, i) => ({
+        isin: `F${i}`,
+        value: rnd() * 1000,
+        cls: rnd() < 0.2 ? null : `K${i % 3}`,
+        etf: false,
+      }));
+      const weights = new Map([0, 1, 2].map((i) => [`K${i}`, rnd()] as const));
+      const total = funds.reduce((a, f) => a + f.value, 0);
+      const amount = rnd() * total * 1.2;
+      const split = sourceSplit(funds, weights, amount);
+      const out = [...split.values()].reduce((a, x) => a + x, 0);
+      expect(out).toBeCloseTo(Math.min(amount, total), 6);
+      for (const f of funds) {
+        expect(split.get(f.isin) ?? 0).toBeGreaterThanOrEqual(-1e-9);
+        expect(split.get(f.isin) ?? 0).toBeLessThanOrEqual(f.value + 1e-6);
+      }
+    }
   });
 
   it('without a plan takes in proportion, and an ETF is a sale', () => {
@@ -702,6 +764,45 @@ describe('FIRE: the engine against published results', () => {
     expect(lo).toBeGreaterThan(0.035);
     expect(lo).toBeLessThan(0.042);
     expect(failing(hi)).toEqual([1966]);
+  });
+});
+
+describe('FIRE: an early retirement over 60 years', () => {
+  it('75/25 rebalanced, no tax: the safe rate is near the published 3.25–3.5 %', () => {
+    // Early Retirement Now, SWR series part 1: about 3.3 % for 75/25 over 60 years to a zero final
+    // value on Shiller's record. Every start year, the record read as a circle past its end.
+    const C = 1_000_000;
+    const fails = (rate: number) => {
+      const p = {
+        ...paramsOf({
+          ...fireDefaults(),
+          net: (rate * C) / 12,
+          rate: rate * 100,
+          ceiling: 100,
+          equityHaircut: 0,
+          allowance: 0,
+          taxBrackets: [{ upTo: null, rate: 0 }],
+        }),
+        horizon: 60,
+      };
+      return historyStarts(HISTORY).some(
+        (y) =>
+          withdrawalPhase([lot(C, C)], p, historicalPath(p, y, 60), {
+            cash: 0,
+            bonds: 0.25 / rate,
+            fixed: true,
+          }).depleted !== null,
+      );
+    };
+    let lo = 0.02;
+    let hi = 0.06;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      if (fails(mid)) hi = mid;
+      else lo = mid;
+    }
+    expect(lo).toBeGreaterThan(0.031);
+    expect(lo).toBeLessThan(0.036);
   });
 });
 

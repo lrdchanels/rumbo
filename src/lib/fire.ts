@@ -579,9 +579,12 @@ export interface SourceFund {
 }
 
 /**
- * How much leaves each fund of bucket 3 to take out `amount`: from each class its excess over its
- * plan weight in what remains (so building the buckets also rebalances bucket 3), within a class in
- * proportion to value. Funds outside the plan weigh 0 and go first. Without weights, in proportion.
+ * How much leaves each fund of bucket 3 to take out `amount`, so that building the buckets also
+ * rebalances bucket 3: funds outside the plan (weight 0) go first, in proportion to value; then each
+ * class keeps min(its value, weight × S), with S such that what is kept is what remains, so the most
+ * overweight classes give until they are back at their weight and none falls below it while another
+ * is over (the closest to the plan without buying). Within a class, in proportion to value. Without
+ * weights, in proportion to value.
  */
 export function sourceSplit(
   funds: readonly SourceFund[],
@@ -592,23 +595,43 @@ export function sourceSplit(
   const out = new Map<string, number>();
   if (!(total > 0) || !(amount > 0)) return out;
   const taken = Math.min(amount, total);
-  const after = total - taken;
   const groups = new Map<string, SourceFund[]>();
   for (const f of funds) {
     const k = f.cls !== null && weights.has(f.cls) ? f.cls : `\0${f.isin}`;
     groups.set(k, [...(groups.get(k) ?? []), f]);
   }
-  const weightSum = [...groups.keys()].reduce((s, k) => s + (weights.get(k) ?? 0), 0);
-  const excess = [...groups].map(([k, fs]) => {
-    const v = fs.reduce((s, f) => s + f.value, 0);
-    const w = weightSum > 0 ? (weights.get(k) ?? 0) / weightSum : v / total;
-    return { fs, v, x: Math.max(v - w * after, 0) };
-  });
-  const xSum = excess.reduce((s, g) => s + g.x, 0);
-  for (const g of excess) {
-    const part = xSum > 0 ? (g.x / xSum) * taken : 0;
-    for (const f of g.fs) if (g.v > 0) out.set(f.isin, (part * f.value) / g.v);
+  const weightSum = [...groups.keys()].reduce((s, k) => s + Math.max(weights.get(k) ?? 0, 0), 0);
+  const all = [...groups].map(([k, fs]) => ({
+    fs,
+    v: fs.reduce((s, f) => s + f.value, 0),
+    // Without weights every fund weighs its value: the same share leaves each one.
+    w: weightSum > 0 ? Math.max(weights.get(k) ?? 0, 0) / weightSum : 0,
+    give: 0,
+  }));
+  const zero = all.filter((g) => g.w === 0);
+  const plan = all.filter((g) => g.w > 0);
+  const zeroSum = zero.reduce((s, g) => s + g.v, 0);
+  const first = plan.length ? Math.min(taken, zeroSum) : taken;
+  for (const g of zero) g.give = zeroSum > 0 ? (g.v / zeroSum) * first : 0;
+  const rest = taken - first;
+  if (rest > TOL) {
+    // What each class keeps grows with S; bisect S until the kept sum is what must remain.
+    const keep = plan.reduce((s, g) => s + g.v, 0) - rest;
+    const kept = (S: number) => plan.reduce((s, g) => s + Math.min(g.v, g.w * S), 0);
+    let lo = 0;
+    let hi = Math.max(...plan.map((g) => g.v / g.w));
+    for (let i = 0; i < 100 && hi - lo > 1e-12 * hi; i++) {
+      const mid = (lo + hi) / 2;
+      if (kept(mid) < keep) lo = mid;
+      else hi = mid;
+    }
+    const S = (lo + hi) / 2;
+    for (const g of plan) g.give = g.v - Math.min(g.v, g.w * S);
+    // Rounding of S: scale so that exactly `rest` leaves.
+    const given = plan.reduce((s, g) => s + g.give, 0);
+    if (given > 0) for (const g of plan) g.give *= rest / given;
   }
+  for (const g of all) for (const f of g.fs) if (g.v > 0) out.set(f.isin, (g.give * f.value) / g.v);
   return out;
 }
 
