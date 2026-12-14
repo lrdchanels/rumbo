@@ -696,9 +696,9 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         }),
       )}
       <div class="figs fire-figs">
-        ${fig(t('fire.hist.depleted'), t('fire.hist.depleted.value', { count: h.depleted, periods: h.periods }), t('fire.hist.depleted.note'), h.depleted ? 'down' : 'up')}
+        ${fig(t('fire.hist.depleted'), t('fire.hist.depleted.value', { count: h.depleted, periods: h.periods }), ps.maxRate > 0 ? t('fire.hist.depleted.capped', { cap: number(ps.maxRate * 100, 1) }) : t('fire.hist.depleted.note'), h.depleted ? 'down' : 'up')}
         ${fig(t('fire.hist.minSalary'), t('fire.perMonth', { amount: money0(h.minSalary / 12) }), t('fire.hist.minSalary.note', { net: money0(cfg.net) }))}
-        ${fig(t('fire.hist.frozen'), number(h.frozen, 1), t('fire.hist.perPeriod'))}
+        ${fig(t('fire.hist.frozen'), number(h.frozen, 1), ps.maxRate > 0 ? t('fire.hist.cut', { cut: number(h.cut, 1) }) : t('fire.hist.perPeriod'))}
         ${fig(t('fire.hist.soldLow'), number(h.soldLow, 1), t('fire.hist.soldLow.note', { limit: number(cfg.drawdownLimit, 0) }))}
         ${fig(t('fire.hist.median', { years: ps.horizon }), money0(h.median), t('fire.hist.from', { year: h.medianYear }))}
         ${fig(t('fire.hist.worst', { years: ps.horizon }), money0(h.worst), t('fire.hist.from', { year: h.worstYear }))}
@@ -720,10 +720,11 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ),
       )}
       <div class="chart g-sim"></div>
-      <p class="note">${t('fire.sim.rules', {
+      <p class="note">${t(ps.maxRate > 0 ? 'fire.sim.rules.cap' : 'fire.sim.rules', {
         limit: number(cfg.drawdownLimit, 0),
         rate: number(cfg.rate, 1),
         ceiling: number(Math.max(cfg.ceiling, cfg.rate), 1),
+        cap: number(ps.maxRate * 100, 1),
       })}</p>
     </section>`);
   root.append(box, sim);

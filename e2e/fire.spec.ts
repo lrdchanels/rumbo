@@ -131,6 +131,8 @@ test('a bucket assigned in Settings keeps the fields not saved yet, and a bad ye
 }) => {
   await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
   await page.goto('/#settings/fire');
+  // The withdrawal cap is on by default, so the capital never runs out.
+  await expect(page.locator('input[data-key="maxRate"]')).toHaveValue('4.5');
   await page.locator('input[data-key="net"]').fill('2100');
   // Assigning a bucket saves at once and repaints the form: the typed salary must survive.
   await page.locator('[data-seg^="bucket:"] [data-value="1"]').first().click();

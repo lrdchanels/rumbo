@@ -16,7 +16,9 @@
 //    Spending leaves bucket 1, bucket 2 refills 1 and bucket 3 refills 2 only while it is not in a
 //    deep drawdown, unless bucket 2 is spent (then only bucket 1 is kept full). The salary keeps
 //    its real value while it fits in the ceiling rate; when it does not, it rises only as far as the
-//    ceiling allows and never goes down in euros.
+//    ceiling allows and does not go down in euros, unless it would take more than `maxRate` of what
+//    is left: then it is cut to that. A share of what is left never empties it, so with the cap the
+//    capital cannot run out; the cost is a lower salary in the worst years.
 // Orientative: no other income (so the personal allowance shelters the first euros of gain, raised at
 // 65 and 75 when the age is known), the tax scale of the configuration, yearly steps.
 
@@ -65,6 +67,9 @@ export interface FireConfig {
   rate: number;
   /** Highest rate taken in bad years to keep the real salary; above it the salary freezes (%). */
   ceiling: number;
+  /** Most that is ever withdrawn of the capital left in a year: above it the salary is cut, so the
+   *  capital never runs out (%); 0 = no cap (the salary never falls in euros, and can run out). */
+  maxRate: number;
   /** Contribution per month. */
   contribution: number;
   /** Yearly nominal return of bucket 3 (%). */
@@ -101,6 +106,7 @@ export const fireDefaults = (): FireConfig => ({
   net: 0,
   rate: 3,
   ceiling: 3,
+  maxRate: 4.5,
   contribution: 0,
   ret: 7,
   inflation: 2,
@@ -155,6 +161,8 @@ export interface Params {
   net: number;
   rate: number;
   ceiling: number;
+  /** 0 = no cap. */
+  maxRate: number;
   contribution: number;
   ret: number;
   inflation: number;
@@ -184,6 +192,7 @@ export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY, 
   net: c.net * 12,
   rate: c.rate / 100,
   ceiling: Math.max(c.ceiling, c.rate) / 100,
+  maxRate: c.maxRate > 0 ? Math.min(Math.max(c.maxRate, c.ceiling, c.rate), 99) / 100 : 0,
   contribution: c.contribution,
   ret: c.ret / 100,
   inflation: c.inflation / 100,
@@ -832,6 +841,8 @@ export interface WithdrawalYear {
   frozen: boolean;
   /** Bucket 3 was sold in a drawdown deeper than the limit (the floor forced it). */
   soldLow: boolean;
+  /** The salary was cut in euros to stay within the cap on the capital left. */
+  cut: boolean;
 }
 
 export interface Withdrawal {
@@ -841,6 +852,8 @@ export interface Withdrawal {
   minCovered: number;
   soldLow: number;
   frozen: number;
+  /** Years with the salary cut by the cap. */
+  cut: number;
   /** Lowest real yearly salary. */
   minSalary: number;
   /** Capital in euros of the start after `y` years (the last one when beyond). */
@@ -920,6 +933,15 @@ export function withdrawalPhase(
     const tx = later(p, y);
     if (y === 0) salary = target;
     else salary = Math.max(salary, Math.min(target, netFor(p.ceiling * total, chain, tx, total)));
+    // The cap: never more than `maxRate` of what is left, even if the salary must fall in euros.
+    let cut = false;
+    if (p.maxRate > 0) {
+      const most = Math.max(netFor(p.maxRate * total, chain, tx, total), 0);
+      if (salary > most) {
+        cut = salary > most + 0.005;
+        salary = most;
+      }
+    }
     const gross = grossFor(salary, chain, tx, total);
     const row: WithdrawalYear = {
       year: y,
@@ -932,6 +954,7 @@ export function withdrawalPhase(
       covered: gross > 0 ? (v1 + v2) / gross : Infinity,
       frozen: salary < target - 0.5,
       soldLow: false,
+      cut,
     };
     years.push(row);
     if (total + TOL < gross) {
@@ -990,6 +1013,7 @@ export function withdrawalPhase(
     minCovered: Math.min(...years.map((y) => y.covered)),
     soldLow: years.filter((y) => y.soldLow).length,
     frozen: years.filter((y) => y.frozen).length,
+    cut: years.filter((y) => y.cut).length,
     // A period that runs out does not pay its last salary.
     minSalary: depleted === null ? Math.min(...years.map((y) => y.salary)) : 0,
     wealthAt: (y) => wealth[Math.min(Math.max(y, 0), wealth.length - 1)] ?? 0,
@@ -1005,6 +1029,8 @@ export interface HistoryResult {
   soldLow: number;
   /** Mean years with a frozen salary per period. */
   frozen: number;
+  /** Mean years per period with the salary cut by the cap. */
+  cut: number;
   /** Lowest real yearly salary in any period. */
   minSalary: number;
   /** Real capital at the horizon: median and worst, with the start year of each. */
@@ -1030,6 +1056,7 @@ export function history(lots: readonly Lot[], p: Params, sizes: Sizes = {}): His
     depleted: runs.filter((r) => r.w.depleted !== null).length,
     soldLow: mean((w) => w.soldLow),
     frozen: mean((w) => w.frozen),
+    cut: mean((w) => w.cut),
     minSalary: Math.min(...runs.map((r) => r.w.minSalary)),
     median: middle(byEnd).end,
     medianYear: middle(byEnd).year,

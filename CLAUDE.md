@@ -160,8 +160,9 @@ a unit test checks they match).
   `lib/history-data.ts`, or a newer one downloaded from the FIRE view (store key `historia`) that
   passes `checkHistory`. Tax limits are fixed in euros, so `atGoal` deflates them to the goal.
   Wealth tax pays 20 % of its quota (joint limit, art. 31 LIP). Bucket 3 refills 2 only outside a deep drawdown unless bucket 2 is spent;
-  the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and never falls
-  in euros. The recommended bucket size runs out in the fewest periods, then has the highest lowest salary,
+  the salary stays real while it fits in the ceiling rate (the goal uses `rate`) and does not fall
+  in euros, unless it would take more than `maxRate` of the capital left (default 4.5 %; 0 = off):
+  then it is cut to that, so with the cap the capital can never run out. The recommended bucket size runs out in the fewest periods, then has the highest lowest salary,
   the fewest frozen years and the most real wealth in the worst one (lowest salaries less than 1 % apart
   are a tie). `test/fire.test.ts` checks the engine against the published safe rate (~3.7 % for 50/50 over
   30 years on Shiller's record, the 1966 retiree the worst). A fixed portfolio with the same

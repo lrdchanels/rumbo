@@ -560,7 +560,7 @@ describe('FIRE: closed forms and random cases', () => {
   });
 
   it('a period that runs out has a minimum salary of 0', () => {
-    const w = withdrawalPhase([lot(100_000, 100_000)], params());
+    const w = withdrawalPhase([lot(100_000, 100_000)], params({ maxRate: 0 }));
     expect(w.depleted).not.toBeNull();
     expect(w.minSalary).toBe(0);
   });
@@ -739,6 +739,7 @@ describe('FIRE: the engine against published results', () => {
           net: (rate * C) / 12,
           rate: rate * 100,
           ceiling: 100,
+          maxRate: 0,
           equityHaircut: 0,
           allowance: 0,
           taxBrackets: [{ upTo: null, rate: 0 }],
@@ -779,6 +780,7 @@ describe('FIRE: an early retirement over 60 years', () => {
           net: (rate * C) / 12,
           rate: rate * 100,
           ceiling: 100,
+          maxRate: 0,
           equityHaircut: 0,
           allowance: 0,
           taxBrackets: [{ upTo: null, rate: 0 }],
@@ -803,6 +805,50 @@ describe('FIRE: an early retirement over 60 years', () => {
     }
     expect(lo).toBeGreaterThan(0.031);
     expect(lo).toBeLessThan(0.036);
+  });
+});
+
+describe('FIRE: the withdrawal cap', () => {
+  const C = 1_000_000;
+  const lots = [lot(C / 2, C)];
+  // A rate far too high, so that without the cap many periods run out.
+  const at = (maxRate: number) => ({ ...params({ net: 4000, rate: 5, ceiling: 5, maxRate }), horizon: 60 });
+
+  it('without the cap a rate too high runs out; with it no period of the record does', () => {
+    expect(history(lots, at(0)).depleted).toBeGreaterThan(10);
+    const h = history(lots, at(6));
+    expect(h.depleted).toBe(0);
+    expect(h.minSalary).toBeGreaterThan(0);
+    expect(h.cut).toBeGreaterThan(0);
+  });
+
+  it('never takes more than the cap of what is left, and only cuts the salary when it must', () => {
+    const p = at(6);
+    for (const year of [1906, 1929, 1966, 2000]) {
+      const w = withdrawalPhase(lots, p, historicalPath(p, year, 60));
+      expect(w.depleted).toBeNull();
+      for (const y of w.years) {
+        expect(y.rate).toBeLessThanOrEqual(0.06 + 1e-9);
+        expect(y.salary).toBeGreaterThan(0);
+        // A cut salary is below its real value too.
+        if (y.cut) expect(y.frozen).toBe(true);
+      }
+      // The cut only happens where the salary did not fit: the first year pays it in full.
+      expect(w.years[0]!.cut).toBe(false);
+    }
+  });
+
+  it('a generous cap changes nothing where the salary already fits', () => {
+    const p = { ...params({ maxRate: 0 }), horizon: 30 };
+    const a = withdrawalPhase(lots, p, objectivePath(p, 30));
+    const b = withdrawalPhase(lots, { ...p, maxRate: 0.045 }, objectivePath(p, 30));
+    expect(b.cut).toBe(0);
+    expect(b.wealthAt(30)).toBeCloseTo(a.wealthAt(30), 6);
+  });
+
+  it('the cap is never below the ceiling', () => {
+    expect(paramsOf({ ...fireDefaults(), rate: 3, ceiling: 4, maxRate: 3.5 }).maxRate).toBeCloseTo(0.04);
+    expect(paramsOf({ ...fireDefaults(), maxRate: 0 }).maxRate).toBe(0);
   });
 });
 

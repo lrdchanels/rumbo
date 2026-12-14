@@ -88,6 +88,10 @@ capital: a preference, so the app compares sizes instead of fixing one. A lower 
 less (ceiling = rate: 4.5 %, +0.5: 6.2 %, +1: 8.1 %) at the cost of more frozen years: the default
 ceiling is the rate itself, since running out is the outcome to avoid above all. Even so no setting
 reaches zero (rate 3 %, 60 years: 1.4–1.8 % of the resampled paths), because the salary never falls
-in euros: only a withdrawal capped at a share of the capital left can never run out. The fixed mix rebalanced every year runs out slightly less
+in euros: only a withdrawal capped at a share of the capital left can never run out. So the
+default adds that cap (`maxRate`, 4.5 %): the salary is cut in euros in the years it would take
+more. With any cap from 3.5 to 8 % no period runs out, in the record or in 48,000 resampled paths;
+4.5 % keeps the lowest salaries (1st and 5th percentile) as high as any other cap while cutting
+the salary in fewer years (1.3 per period on average) than 3.5–4 %. The fixed mix rebalanced every year runs out slightly less
 than the buckets (0.1–1 point) and the buckets leave more median capital and sell equity in
 drawdowns about seven times less: that is the baseline row the FIRE view shows.

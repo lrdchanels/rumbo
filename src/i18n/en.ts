@@ -744,6 +744,8 @@ export const en: Messages = {
   'fire.hist.depleted': 'Periods that run out',
   'fire.hist.depleted.value': '{count} of {periods}',
   'fire.hist.depleted.note': 'The capital stops paying the salary',
+  'fire.hist.depleted.capped': 'With the {cap} % cap it cannot run out: the salary falls if needed',
+  'fire.hist.cut': 'Mean per period; {cut} with the salary cut in euros',
   'fire.hist.minSalary': 'Lowest salary',
   'fire.hist.minSalary.note': 'Real, in the worst year of all (goal: {net})',
   'fire.hist.frozen': 'Years with a frozen salary',
@@ -778,6 +780,8 @@ export const en: Messages = {
   'fire.sim.covered': 'Years in buckets 1 and 2',
   'fire.sim.rules':
     'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes and never falls in euros. The goal is worked out at {rate} %.',
+  'fire.sim.rules.cap':
+    'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes, and it only falls in euros if it would take more than {cap} % of what is left: so the capital never runs out. The goal is worked out at {rate} %.',
   'fire.age': 'Age {age}',
   'fire.yearN': 'Year {n}',
   'fire.cmp.title': 'Size of the defensive buckets',
@@ -809,6 +813,9 @@ export const en: Messages = {
   'fire.cfg.ceiling': 'Maximum rate in bad years',
   'fire.cfg.ceiling.hint':
     'If the salary goes above this share of the capital, it stops rising with inflation.',
+  'fire.cfg.maxRate': 'Withdrawal cap',
+  'fire.cfg.maxRate.hint':
+    'Never more than this share of what is left is taken: if the salary goes above it, it falls that year. So the capital never runs out. 0 to leave it out (the salary never falls in euros, but the capital can run out).',
   'fire.cfg.contribution': 'Contribution',
   'fire.cfg.contribution.hint': 'What you add each month until the goal; it rises every year with inflation.',
   'fire.cfg.ret': 'Return of bucket 3',
@@ -864,6 +871,7 @@ export const en: Messages = {
   'fire.cfg.saved': 'FIRE plan saved.',
   'fire.cfg.savedRestarted': 'FIRE plan saved. The pace is measured from today because the plan changed.',
   'fire.cfg.invalid': 'Check the values: they must be positive numbers.',
+  'fire.cfg.invalidMaxRate': 'The withdrawal cap must be 0 or under 100 %.',
   'fire.cfg.invalidBirthYear': 'The year of birth must be a year between 1900 and this one, or 0.',
   'fire.unit.month': '€/month',
   'fire.unit.years': 'years',

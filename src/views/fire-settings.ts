@@ -53,6 +53,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'), t('fire.cfg.net.hint'))}
         ${num('rate', t('fire.cfg.rate'), 0.1, '%', t('fire.cfg.rate.hint'))}
         ${num('ceiling', t('fire.cfg.ceiling'), 0.1, '%', t('fire.cfg.ceiling.hint'))}
+        ${num('maxRate', t('fire.cfg.maxRate'), 0.1, '%', t('fire.cfg.maxRate.hint'))}
         ${num('contribution', t('fire.cfg.contribution'), 50, t('fire.unit.month'), t('fire.cfg.contribution.hint'))}
         ${num('ret', t('fire.cfg.ret'), 0.5, '%', t('fire.cfg.ret.hint'))}
         ${num('inflation', t('fire.cfg.inflation'), 0.1, '%', t('fire.cfg.inflation.hint'))}
@@ -203,6 +204,9 @@ function readSettings(box: HTMLElement, cfg: FireConfig, brackets: Bracket[]): F
     return t('fire.cfg.invalidBirthYear');
   next.horizon = Math.min(Math.max(Math.round(next.horizon), 1), 80);
   next.ceiling = Math.max(next.ceiling, next.rate);
+  // The cap is never below the ceiling (the salary would be cut in the years it is meant to freeze).
+  if (next.maxRate >= 100) return t('fire.cfg.invalidMaxRate');
+  if (next.maxRate > 0) next.maxRate = Math.max(next.maxRate, next.ceiling);
   if (next.rate <= 0) return t('fire.cfg.invalid');
   const years = box
     .querySelector<HTMLInputElement>('.compare-years')!

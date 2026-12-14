@@ -748,6 +748,8 @@ export const es = {
   'fire.hist.depleted': 'Periodos en que se agota',
   'fire.hist.depleted.value': '{count} de {periods}',
   'fire.hist.depleted.note': 'El capital deja de pagar el sueldo',
+  'fire.hist.depleted.capped': 'Con el tope del {cap} % no puede agotarse: si hace falta, baja el sueldo',
+  'fire.hist.cut': 'Media por periodo; {cut} con el sueldo recortado en euros',
   'fire.hist.minSalary': 'Sueldo mínimo',
   'fire.hist.minSalary.note': 'Real, en el peor año de todos (objetivo: {net})',
   'fire.hist.frozen': 'Años con el sueldo congelado',
@@ -783,6 +785,8 @@ export const es = {
   'fire.sim.covered': 'Años en cubos 1 y 2',
   'fire.sim.rules':
     'Reglas: el gasto sale del cubo 1 y el cubo 2 lo rellena cada año. El cubo 3 rellena el 2 solo si no está más de un {limit} % por debajo de su máximo; en una caída así solo vende si el cubo 2 se ha agotado, y lo justo para el cubo 1. El sueldo mantiene su valor real mientras quepa en el {ceiling} %; si no cabe, se congela y nunca baja en euros. El objetivo se calcula al {rate} %.',
+  'fire.sim.rules.cap':
+    'Reglas: el gasto sale del cubo 1 y el cubo 2 lo rellena cada año. El cubo 3 rellena el 2 solo si no está más de un {limit} % por debajo de su máximo; en una caída así solo vende si el cubo 2 se ha agotado, y lo justo para el cubo 1. El sueldo mantiene su valor real mientras quepa en el {ceiling} %; si no cabe, se congela, y solo baja en euros si pasaría del {cap} % de lo que queda: así el capital no se agota nunca. El objetivo se calcula al {rate} %.',
   'fire.age': '{age} años',
   'fire.yearN': 'Año {n}',
   'fire.cmp.title': 'Tamaño de los cubos defensivos',
@@ -814,6 +818,9 @@ export const es = {
     'Parte del capital que retiras el primer año; con el sueldo, fija el capital objetivo.',
   'fire.cfg.ceiling': 'Tasa máxima en años malos',
   'fire.cfg.ceiling.hint': 'Si el sueldo supera esta parte del capital, deja de subir con la inflación.',
+  'fire.cfg.maxRate': 'Tope de retirada',
+  'fire.cfg.maxRate.hint':
+    'Nunca se saca más de esta parte de lo que queda: si el sueldo la supera, baja ese año. Así el capital no se agota nunca. 0 para no usarlo (el sueldo no baja en euros, pero el capital puede agotarse).',
   'fire.cfg.contribution': 'Aportación',
   'fire.cfg.contribution.hint': 'Lo que aportas cada mes hasta llegar; sube cada año con la inflación.',
   'fire.cfg.ret': 'Rentabilidad del cubo 3',
@@ -869,6 +876,7 @@ export const es = {
   'fire.cfg.saved': 'Plan FIRE guardado.',
   'fire.cfg.savedRestarted': 'Plan FIRE guardado. El ritmo se mide desde hoy porque ha cambiado el plan.',
   'fire.cfg.invalid': 'Revisa los valores: deben ser números positivos.',
+  'fire.cfg.invalidMaxRate': 'El tope de retirada debe ser 0 o menor que el 100 %.',
   'fire.cfg.invalidBirthYear': 'El año de nacimiento debe ser un año entre 1900 y el actual, o 0.',
   'fire.unit.month': '€/mes',
   'fire.unit.years': 'años',
