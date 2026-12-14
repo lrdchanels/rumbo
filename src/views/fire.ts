@@ -23,8 +23,10 @@ import {
   historicalPath,
   history,
   historyStarts,
+  holdingsDrawdown,
   type Lot,
   lotsOf,
+  lowGainSplit,
   MAX_MONTHS,
   type Move,
   monthsBetween,
@@ -35,10 +37,12 @@ import {
   paramsOf,
   planChanged,
   recommendedSize,
+  refillAmounts,
   requiredReturn,
   SAVINGS_BRACKETS,
   type SizeComparison,
   type SourceFund,
+  splitMoves,
   type WithdrawalYear,
   withdrawalPhase,
 } from '../lib/fire';
@@ -488,24 +492,50 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
   const k = Math.min(values[2] / equityAtGoal, 1);
   const dest = (b: Bucket) =>
     f.pos.filter((x) => bucketOf(cfg, x.isin) === b).map((x) => ({ isin: x.isin, value: x.value }));
-  // Gain each transfer carries: the next FIFO lots of its source fund, after the previous transfers.
-  const taken = new Map<string, number>();
-  const moves = bucketMoves(funds, weights, toCash * k, toBonds * k, { 1: dest(1), 2: dest(2) }).map((mv) => {
-    const lots = lotsOf(
+  const lotsFor = (isin: string) =>
+    lotsOf(
       f.open,
       (i) => f.nav.get(i) ?? Number.NaN,
-      (i) => (i === mv.from ? 3 : 0),
+      (i) => (i === isin ? 3 : 0),
     );
+  // Bucket 1 is refilled from bucket 2, and bucket 2 from bucket 3 unless it is deep in a drawdown.
+  const drop = holdingsDrawdown(
+    m.prices,
+    f.pos.filter((x) => bucketOf(cfg, x.isin) === 3),
+  );
+  const deep = drop < -f.p.drawdownLimit;
+  const refill = refillAmounts(toCash, toBonds, values[1], deep);
+  const bondFunds = f.pos.filter((x) => bucketOf(cfg, x.isin) === 2);
+  const fromBonds = splitMoves(
+    bondFunds.map((x) => ({ isin: x.isin, value: x.value, cls: null, etf: m.isEtf(x.isin) })),
+    lowGainSplit(
+      bondFunds.map((x) => ({ isin: x.isin, lots: lotsFor(x.isin) })),
+      refill.fromBonds,
+    ),
+    refill.fromBonds,
+    0,
+    { 1: dest(1), 2: [] },
+  ).map((mv) => ({ ...mv, source: 2 as const }));
+  const fromEquity = bucketMoves(funds, weights, refill.cashFromEquity * k, refill.bondsFromEquity * k, {
+    1: dest(1),
+    2: dest(2),
+  }).map((mv) => ({ ...mv, amount: mv.amount / k, source: 3 as const }));
+  // Gain each transfer carries: the next FIFO lots of its source fund, after the previous transfers.
+  const taken = new Map<string, number>();
+  const moves = [...fromBonds, ...fromEquity].map((mv) => {
+    const lots = lotsFor(mv.from);
     const before = taken.get(mv.from) ?? 0;
     taken.set(mv.from, before + mv.amount);
     const gain = gainFor(lots, before + mv.amount) - gainFor(lots, before);
     // Neither out of nor into an ETF is a transfer.
     const sale = mv.sale || (mv.to !== null && m.isEtf(mv.to));
-    return { ...mv, sale, amount: mv.amount / k, gain: mv.amount > 0 ? gain / mv.amount : 0 };
+    return { ...mv, sale, gain: mv.amount > 0 ? gain / mv.amount : 0 };
   });
   const names = BUCKET_NAMES();
   const notes: string[] = [t('fire.moves.art94')];
   if (acc.fireMonth > 0) notes.unshift(t('fire.moves.future'));
+  if (fromBonds.length) notes.unshift(t('fire.moves.fromBonds'));
+  if (deep) notes.unshift(t('fire.moves.deep', { drop: percent(-drop, 0) }));
   if (moves.some((x) => x.sale)) notes.push(t('fire.moves.etf'));
   if (moves.some((x) => x.to === null)) notes.push(t('fire.moves.noDest'));
   notes.push(t('fire.moves.bonds'));
@@ -516,9 +546,13 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
         t('fire.moves.sub', { cash: money0(toCash), bonds: money0(toBonds) }),
       )}</div>`,
     ),
-    table<Move & { gain: number }>(
+    table<Move & { source: Bucket; gain: number }>(
       [
-        { key: 'from', title: t('fire.col.from'), fmt: (v) => fund(v as string) },
+        {
+          key: 'from',
+          title: t('fire.col.from'),
+          fmt: (v, r) => `${names[r.source - 1]}: ${fund(v as string)}`,
+        },
         {
           key: 'to',
           title: t('fire.col.to'),

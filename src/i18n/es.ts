@@ -707,8 +707,12 @@ export const es = {
   'fire.col.to': 'Hacia',
   'fire.col.gain': 'Plusvalía que viaja',
   'fire.col.kind': 'Tipo',
-  'fire.moves.title': 'Traspasos para montar los cubos',
-  'fire.moves.sub': 'Al llegar: {cash} al cubo 1 y {bonds} al cubo 2, desde el cubo 3.',
+  'fire.moves.title': 'Traspasos para montar o recargar los cubos',
+  'fire.moves.sub': 'Al cubo 1 le faltan {cash} y al cubo 2, {bonds}.',
+  'fire.moves.fromBonds':
+    'El cubo 1 se recarga desde el cubo 2, empezando por el fondo con menos plusvalía, y el cubo 3 repone lo que sale del cubo 2.',
+  'fire.moves.deep':
+    'El cubo 3 está un {drop} por debajo de su máximo, más que tu límite: este año no se vende para rellenar el cubo 2.',
   'fire.moves.never': 'Cuando la proyección alcance el objetivo, aquí verás los traspasos.',
   'fire.moves.none': 'Tus cubos 1 y 2 ya cubren los años objetivo.',
   'fire.moves.future':

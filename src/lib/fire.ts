@@ -534,6 +534,11 @@ export interface Move {
   sale: boolean;
 }
 
+type Destinations = {
+  1: readonly { isin: string; value: number }[];
+  2: readonly { isin: string; value: number }[];
+};
+
 /** Transfers from bucket 3 to fill buckets 1 and 2 with `toCash` and `toBonds`. Destinations share
  *  in proportion to their value (equally when empty). */
 export function bucketMoves(
@@ -541,10 +546,21 @@ export function bucketMoves(
   weights: ReadonlyMap<string, number>,
   toCash: number,
   toBonds: number,
-  dest: { 1: readonly { isin: string; value: number }[]; 2: readonly { isin: string; value: number }[] },
+  dest: Destinations,
 ): Move[] {
   const total = Math.max(toCash, 0) + Math.max(toBonds, 0);
-  const split = sourceSplit(funds, weights, total);
+  return splitMoves(funds, sourceSplit(funds, weights, total), toCash, toBonds, dest);
+}
+
+/** The transfers of `split` (amount out of each source fund) into buckets 1 and 2. */
+export function splitMoves(
+  funds: readonly SourceFund[],
+  split: ReadonlyMap<string, number>,
+  toCash: number,
+  toBonds: number,
+  dest: Destinations,
+): Move[] {
+  const total = Math.max(toCash, 0) + Math.max(toBonds, 0);
   const moves: Move[] = [];
   for (const f of funds) {
     const s = split.get(f.isin) ?? 0;
@@ -565,6 +581,79 @@ export function bucketMoves(
     }
   }
   return moves;
+}
+
+/** What the yearly refill moves along each route, in euros. */
+export interface Refill {
+  /** Bucket 2 → bucket 1. */
+  fromBonds: number;
+  /** Bucket 3 → bucket 1: what bucket 2 could not cover. */
+  cashFromEquity: number;
+  /** Bucket 3 → bucket 2. */
+  bondsFromEquity: number;
+}
+
+/**
+ * The refill of the strategy, as in the withdrawal phase: bucket 1 gets what it lacks (`toCash`)
+ * from bucket 2 as far as bucket 2 has (`bonds`), and from bucket 3 the rest; bucket 2 gets from
+ * bucket 3 what it lacked (`toBonds`) and what it just gave, unless bucket 3 is deep in a drawdown.
+ */
+export function refillAmounts(toCash: number, toBonds: number, bonds: number, deep: boolean): Refill {
+  const fromBonds = Math.min(Math.max(toCash, 0), Math.max(bonds, 0));
+  return {
+    fromBonds,
+    cashFromEquity: Math.max(toCash, 0) - fromBonds,
+    bondsFromEquity: deep ? 0 : Math.max(toBonds, 0) + fromBonds,
+  };
+}
+
+/**
+ * How much leaves each fund of bucket 2 to take out `amount`: first the fund whose oldest lots (the
+ * ones a transfer moves) carry the least gain per euro, emptying it before the next one.
+ */
+export function lowGainSplit(
+  funds: readonly { isin: string; lots: readonly Lot[] }[],
+  amount: number,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  const ranked = funds
+    .map((f) => {
+      const value = f.lots.reduce((s, l) => s + l.value, 0);
+      const take = Math.min(amount, value);
+      return { isin: f.isin, value, gain: take > 0 ? gainFor(f.lots, take) / take : 0 };
+    })
+    .filter((f) => f.value > TOL)
+    .sort((a, b) => a.gain - b.gain);
+  let left = amount;
+  for (const f of ranked) {
+    if (left <= TOL) break;
+    const take = Math.min(left, f.value);
+    out.set(f.isin, take);
+    left -= take;
+  }
+  return out;
+}
+
+/**
+ * Drawdown of a set of holdings from its peak over the price record: today's units at each day's
+ * price, counting only days that price every fund. 0 when nothing can be measured.
+ */
+export function holdingsDrawdown(
+  prices: { n: number; cols: ReadonlyMap<string, Float64Array> },
+  holdings: readonly { isin: string; units: number }[],
+): number {
+  const cols = holdings.map((h) => ({ units: h.units, col: prices.cols.get(h.isin) }));
+  if (!cols.length || cols.some((c) => !c.col)) return 0;
+  let peak = 0;
+  let last = Number.NaN;
+  for (let d = 0; d < prices.n; d++) {
+    let v = 0;
+    for (const c of cols) v += c.units * c.col![d]!;
+    if (!Number.isFinite(v)) continue;
+    peak = Math.max(peak, v);
+    last = v;
+  }
+  return peak > 0 && Number.isFinite(last) ? last / peak - 1 : 0;
 }
 
 /* ---------- withdrawal phase ---------- */
