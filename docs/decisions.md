@@ -68,3 +68,24 @@ are capped (`MAX_RESPONSE_BYTES`); files picked by the user are capped too (`MAX
 Storage writes take a lock and `fsync` before the rename, so concurrent saves of one document
 never race on its temporary file and a power cut leaves the old or the new version.
 
+
+## FIRE defaults, tested on resampled history
+
+The strategy defaults (rate 3 %, ceiling 3.5 %, 1 + 5 years in buckets 1 and 2, drawdown limit
+15 %) were checked in December 2026 against two tests, over 24 scenarios (rate 3–3.75 %, 40 and 60
+years, equity haircut 0, 1.5 and 3 points, Spanish tax, half of the capital gain):
+
+- Every start year of Shiller's record (what the app shows). With 155 overlapping periods, a few
+  bad decades decide the result, so it is noisy: drawdown limits from 0 to 15 % swap places from
+  one size to the next.
+- A stationary block bootstrap of the same record (mean block 10 years, 800 paths per scenario,
+  the same paths for every setting).
+
+What held in both: a drawdown limit of 0–15 % is equivalent (failures 6.2–6.7 %), 20 % and more is
+worse, and always refilling bucket 2 from bucket 3 is clearly worse (7.8 %). One year of cash is as
+good as half a year; two years cost growth. More defensive years run out less and leave less
+capital: a preference, so the app compares sizes instead of fixing one. A lower ceiling runs out
+less (ceiling = rate: 4.5 %, +0.5: 6.2 %, +1: 8.1 %) at the cost of more frozen years; +0.5 keeps
+the salary steadier for little risk. The fixed mix rebalanced every year runs out slightly less
+than the buckets (0.1–1 point) and the buckets leave more median capital and sell equity in
+drawdowns about seven times less: that is the baseline row the FIRE view shows.
