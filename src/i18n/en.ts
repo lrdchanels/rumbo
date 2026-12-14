@@ -509,6 +509,7 @@ export const en: Messages = {
 
   'settings.plan': 'Target plan',
   'settings.funds': 'Funds and prices',
+  'settings.fire': 'FIRE goal',
   'settings.orders': 'Orders and benchmark',
   'settings.save': 'Save',
   'settings.saved': 'Settings saved.',
@@ -626,6 +627,8 @@ export const en: Messages = {
     'Rumbo is free software under the MIT licence. You can see the code, report a bug or suggest improvements on GitHub.',
   'settings.about.code.open': 'Open on GitHub',
   'fire.title': 'FIRE goal',
+  'fire.configure': 'Configure',
+  'fire.configure.first': 'Set my goal',
   'fire.intro':
     'Measure how far you are from living off your portfolio and organise it in three buckets: cash, quality bonds and equity.',
   'fire.intro.more':
@@ -726,7 +729,7 @@ export const en: Messages = {
   'fire.moves.transfer': 'Transfer',
   'fire.robust.title': 'Your plan through history',
   'fire.robust.sub':
-    'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the real US returns (Shiller) and equity cut by {haircut} points a year. What goes beyond today is filled with the historical mean. In today’s euros.',
+    'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the real US returns (Shiller) and equity cut by {haircut} points a year. Past {to}, the record goes on from {from}, so every period has its good and bad years. In today’s euros.',
   'fire.robust.never': 'The withdrawal simulation shows once the projection reaches the goal.',
   'fire.hist.depleted': 'Periods that run out',
   'fire.hist.depleted.value': '{count} of {periods}',
@@ -771,6 +774,9 @@ export const en: Messages = {
   'fire.cmp.sub':
     'Your plan with different years in buckets 1 and 2 ({cash} in cash and the rest in bonds), over the same {periods} periods.',
   'fire.cmp.years': 'Years',
+  'fire.cmp.fixed': 'No buckets: {total} in a fixed portfolio',
+  'fire.cmp.fixed.note':
+    'No buckets: the same split between cash, bonds and equity as your choice at the goal, rebalanced every year. If your buckets do not beat it, their advantage is mostly peace of mind: not seeing yourself sell equity in falls.',
   'fire.cmp.split': '{total} ({cash} + {bonds})',
   'fire.cmp.best': 'Recommended',
   'fire.cmp.yours': 'Your choice',
@@ -780,8 +786,9 @@ export const en: Messages = {
   'fire.cmp.median': 'Median at the end',
   'fire.cmp.worst': 'Worst at the end',
   'fire.cmp.note':
-    'Recommended: the one that runs out in the fewest periods and, among those, leaves the most wealth in the worst. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
-  'fire.cfg.title': 'Settings',
+    'Recommended: the one that runs out in the fewest periods; among those, the one with the highest lowest salary, then the fewest years with the salary frozen and, last, the most wealth in the worst. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
+  'fire.cfg.see': 'See results',
+  'fire.cfg.assign.noData': 'Import your statements to assign each fund to a bucket.',
   'fire.cfg.sub': 'Your goal, the buckets, the simulation, taxes and which fund goes in each bucket.',
   'fire.cfg.goal': 'Goal',
   'fire.cfg.net': 'Net salary',

@@ -1,11 +1,27 @@
 # Rumbo
 
-Tu cartera de fondos, clara. Cuánto vale, cuánto ganas de verdad, qué comprar este mes y qué
-pagarás a Hacienda. Funciona con el extracto de operaciones de **MyInvestor** (Inversis) y todo
-se queda en tu ordenador.
+Tu cartera de fondos, clara. Cuánto vale, cuánto ganas de verdad, qué comprar este mes, qué
+pagarás a Hacienda y cuándo podrás vivir de ella. Funciona con el extracto de operaciones de
+**MyInvestor** (Inversis) y todo se queda en tu ordenador.
+
+<p align="center">
+  <img src="docs/screenshots/resumen.png" alt="Resumen: el mapa de la cartera, cada fondo con su peso y cómo le ha ido en el mes" width="820">
+</p>
+
+<p align="center"><sub>Todas las capturas son de la <em>cartera de ejemplo</em> que trae la app, con datos inventados.</sub></p>
 
 > Rumbo no es un producto de MyInvestor ni de Inversis, ni está relacionado con ellos. Solo
 > lee el extracto que tú descargas.
+
+**Windows · Mac · Linux · Android** — [descargar la última versión](https://github.com/lrdchanels/rumbo/releases/latest)
+
+| | |
+|---|---|
+| **Rentabilidad de verdad** | TWR y TIR, frente a un índice con tus mismas aportaciones. |
+| **Qué comprar este mes** | Reparte tu aportación hacia tu plan objetivo, sin vender nada. |
+| **Fiscalidad española** | FIFO, traspasos sin tributar y la norma antiaplicación. |
+| **Objetivo FIRE** | Cuándo llegas, los tres cubos y cómo habría aguantado tu plan desde 1871. |
+| **Privado** | Sin cuentas ni servidores: tus datos no salen de tu equipo. |
 
 ---
 
@@ -64,9 +80,13 @@ descartan y su parte va a las demás. Después, los pesos frente al objetivo, el
 (los traspasos entre fondos que devuelven a su peso lo que se ha salido de banda) y una
 **proyección** de a dónde llega la cartera si sigues aportando.
 
+<p align="center"><img src="docs/screenshots/plan.png" alt="Plan: las órdenes del mes y el peso de cada clase frente a su objetivo" width="820"></p>
+
 **Evolución.** Valor frente a lo aportado, la cartera frente al benchmark con tus mismas
 aportaciones, la rentabilidad por mes y por año (en % o en €), la **bola de nieve** (cuándo la
 cartera empieza a ganar al mes más de lo que tú aportas) y la caída desde máximos.
+
+<p align="center"><img src="docs/screenshots/evolucion.png" alt="Evolución: valor frente a lo aportado y la cartera frente al índice" width="820"></p>
 
 **Fondos.** La ficha de cada fondo, abierto o cerrado: tus compras y ventas sobre su precio, tu
 precio medio, su TIR y sus operaciones. Debajo, las posiciones abiertas y la ganancia realizada.
@@ -78,6 +98,40 @@ fondo, y los **traspasos no tributan** (las participaciones nuevas conservan el 
 de las antiguas). Marca las pérdidas que quedan aplazadas por la norma antiaplicación (recompra
 del mismo valor en dos meses si cotiza, como un ETF, o en un año si es un fondo). Es una
 estimación: lo que declaras es lo que comunica tu entidad.
+
+<p align="center"><img src="docs/screenshots/fiscal.png" alt="Fiscal: ganancias y pérdidas patrimoniales de cada año" width="820"></p>
+
+**FIRE.** Cuánto te falta para vivir de la cartera. Le dices el sueldo neto que quieres y la tasa
+de retirada, y Rumbo calcula el capital objetivo con los impuestos reales de tus participaciones
+(la plusvalía de las más antiguas, con el coste que heredan de los traspasos), cuándo llegarías
+con tu aportación, a qué ritmo vas y qué rentabilidad necesitarías para llegar el año que elijas.
+
+<p align="center"><img src="docs/screenshots/fire.png" alt="FIRE: capital objetivo, fecha de llegada y sueldo posible hoy" width="820"></p>
+
+La cartera se organiza en **tres cubos**:
+
+1. **Liquidez** (un fondo monetario): el gasto del año. Mejor que una cuenta remunerada, porque se
+   llena por traspaso y sus intereses no tributan hasta que vendes.
+2. **Renta fija de calidad**: varios años de sueldo para no vender bolsa en las caídas.
+3. **Renta variable**: el resto, que es lo que crece.
+
+Los cubos 1 y 2 se miden en años de retirada bruta. Cada año el gasto sale del cubo 1, el 2 lo
+rellena y el 3 rellena el 2, salvo si la bolsa ha caído más de tu límite. Rumbo te dice qué
+traspasos hacen falta para montarlos y de qué fondos, empezando por las clases que superan su
+peso.
+
+Después repite tu retirada empezando en **cada año desde 1871** con las rentabilidades reales de
+EE. UU. (datos de Robert Shiller, con la bolsa recortada porque EE. UU. rindió más que el resto
+del mundo). Al llegar al último año, la serie sigue desde 1871, así que todos los periodos tienen
+sus años buenos y malos. Ves en cuántos se agota el dinero, el sueldo mínimo, los años vendiendo
+en caída y el patrimonio que queda, año a año en el peor periodo y en la mediana.
+
+<p align="center"><img src="docs/screenshots/fire-historia.png" alt="FIRE: tu plan repetido en cada periodo histórico desde 1871, año a año" width="820"></p>
+
+Por último, compara distintos tamaños de los cubos 1 y 2 y recomienda uno: el que se agota en
+menos periodos y, después, el que deja el sueldo mínimo más alto. Al lado, una cartera **sin
+cubos** con el mismo reparto rebalanceada cada año, para ver si los cubos te aportan algo. Es una
+orientación, no una predicción.
 
 Todas las tablas se pueden ordenar y exportar a CSV (se abre bien en Excel en español).
 
@@ -99,6 +153,11 @@ Todo se configura desde la app, sin tocar ficheros:
 - **Fondos y precios.** El nombre de cada fondo y su ticker de Yahoo, con un buscador que propone
   candidatos con su último precio. Si un fondo no tiene precio en Yahoo, se valora con el precio
   de tus propias operaciones y la app te avisa.
+- **Objetivo FIRE.** Sueldo, tasa de retirada y aportación; los años de cada cubo y cuándo deja
+  de rellenarse; la simulación histórica; la escala del ahorro y el Impuesto sobre el Patrimonio
+  de tu comunidad; y a qué cubo va cada fondo (o una clase entera de una vez).
+
+  <img src="docs/screenshots/ajustes-fire.png" alt="Ajustes del objetivo FIRE" width="820">
 - **Órdenes y benchmark.** Con qué comparar la cartera, las órdenes mínimas, las comisiones de los
   ETF y las bandas de rebalanceo (por defecto, 5 puntos o un 25 % del objetivo).
 - **Datos.** Importar extractos, copia de seguridad en un solo fichero (para pasar a otro
@@ -141,6 +200,7 @@ npm run tauri dev     # la app con recarga en caliente
 npm run dev           # solo la interfaz en el navegador (datos en localStorage, precios inventados)
 npm run check         # tipos, lint, i18n, build, tests (unitarios, E2E y de Rust): lo mismo que la CI
 npm run tauri build   # instaladores en src-tauri/target/release/bundle
+npm run screenshots   # rehace las capturas de este README con la cartera de ejemplo
 ```
 
 Para publicar una versión: `npm run release -- 0.3.1` abre un PR con la versión que se fusiona

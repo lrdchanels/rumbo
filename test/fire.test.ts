@@ -9,6 +9,7 @@ import {
   contributedSince,
   expectedAt,
   fireDefaults,
+  fixedMix,
   gainFor,
   grossFor,
   historicalPath,
@@ -268,7 +269,7 @@ describe('FIRE: the historical record', () => {
     expect(HISTORY.from).toBe(1871);
     expect(years).toBeGreaterThanOrEqual(155);
     for (const k of ['equity', 'bonds', 'cash', 'inflation'] as const) expect(HISTORY[k].length).toBe(years);
-    expect(historyStarts(HISTORY).length).toBe(years - 9);
+    expect(historyStarts(HISTORY).length).toBe(years);
     const geo = (xs: readonly number[]) =>
       Math.exp(xs.reduce((s, x) => s + Math.log(1 + x), 0) / xs.length) - 1;
     expect(geo(HISTORY.equity)).toBeGreaterThan(0.06);
@@ -280,11 +281,16 @@ describe('FIRE: the historical record', () => {
     expect(HISTORY.equity[1974 - 1871]!).toBeLessThan(-0.25);
   });
 
-  it('cuts equity by the haircut and fills the future with the historical mean', () => {
+  it('cuts equity by the haircut and goes on from the first year past the last one', () => {
     const p = params();
     const path = historicalPath(p, 2020, 30);
+    const n = HISTORY.equity.length;
+    const past = n - (2020 - 1871);
     expect(path.equity[0]!).toBeCloseTo(HISTORY.equity[2020 - 1871]! - 0.015);
-    expect(path.equity[29]!).toBeCloseTo(path.equity[28]!);
+    expect(path.equity[past]!).toBeCloseTo(HISTORY.equity[0]! - 0.015);
+    expect(path.inflation[past + 1]!).toBe(HISTORY.inflation[1]!);
+    // No flat tail: the years past the record are real ones, with their ups and downs.
+    expect(new Set(path.equity.slice(past)).size).toBeGreaterThan(5);
   });
 });
 
@@ -360,11 +366,26 @@ describe('FIRE: audit (independent checks)', () => {
   });
 
   it('never recommends a size that runs out when another does not', () => {
-    const row = (total: number, depleted: number, worst: number) =>
-      ({ total, depleted, worst }) as Parameters<typeof recommendedSize>[0][number];
+    const row = (
+      total: number,
+      depleted: number,
+      worst: number,
+      minSalary = 20_000,
+      frozen = 0,
+      fixed = false,
+    ) =>
+      ({ total, depleted, worst, minSalary, frozen, fixed }) as Parameters<typeof recommendedSize>[0][number];
     expect(recommendedSize([row(4, 1, 5e6), row(6, 0, 1e6), row(8, 0, 2e6)])).toBe(8);
     expect(recommendedSize([row(4, 0, 1e6), row(6, 0, 1e6)])).toBe(4);
     expect(recommendedSize([])).toBeNull();
+    // The salary first: a higher lowest salary beats more wealth at the end.
+    expect(recommendedSize([row(4, 0, 3e6, 18_000), row(6, 0, 1e6, 20_000)])).toBe(6);
+    // Then fewer frozen years.
+    expect(recommendedSize([row(4, 0, 3e6, 20_000, 2), row(6, 0, 1e6, 20_000, 0.5)])).toBe(6);
+    // Less than 1 € a month is a tie.
+    expect(recommendedSize([row(4, 0, 3e6, 20_000), row(6, 0, 1e6, 20_005)])).toBe(4);
+    // The baseline is never recommended.
+    expect(recommendedSize([row(4, 1, 1e6), row(6, 0, 9e6, 30_000, 0, true)])).toBe(4);
   });
 });
 
@@ -573,8 +594,32 @@ describe('FIRE: withdrawal phase', () => {
     expect(rows[2]!.median).toBeLessThan(rows[0]!.median);
     expect(rows[0]!.cash).toBe(2);
     expect(rows[0]!.defensive).toBeCloseTo((4 * grossFor(18_000, lots, T)) / 1_000_000);
-    const best = recommendedSize(rows)!;
-    expect(rows.find((r) => r.total === best)!.worst).toBe(Math.max(...rows.map((r) => r.worst)));
+    const best = rows.find((r) => r.total === recommendedSize(rows))!;
+    expect(best.depleted).toBe(Math.min(...rows.map((r) => r.depleted)));
+    expect(best.minSalary).toBeGreaterThanOrEqual(Math.max(...rows.map((r) => r.minSalary)) - 12);
+  });
+
+  it('compares the buckets with the same parts rebalanced every year', () => {
+    const base = fixedMix(lots, p);
+    expect(base.fixed).toBe(true);
+    expect(base.total).toBe(p.cashYears + p.bondYears);
+    expect(base.periods).toBe(history(lots, p).periods);
+    // With the configured returns both start with the same parts and keep paying the salary.
+    const w = withdrawalPhase(lots, p, objectivePath(p, 30), { fixed: true });
+    expect(w.depleted).toBeNull();
+    const b = withdrawalPhase(lots, p, objectivePath(p, 30));
+    const parts = (y: (typeof w.years)[number]) => (y.cash + y.bonds) / (y.cash + y.bonds + y.equity);
+    expect(parts(w.years[0]!)).toBeCloseTo(parts(b.years[0]!), 6);
+    // Rebalancing keeps the defensive part where it was at the goal.
+    expect(parts(w.years[20]!)).toBeCloseTo(parts(w.years[1]!), 2);
+  });
+
+  it('a rebalanced portfolio buys equity while it falls and sells it in the rebound', () => {
+    const w = withdrawalPhase(lots, p, historicalPath(p, 1929, 10), { fixed: true });
+    // 1929–1931: equity falls, rebalancing buys it.
+    expect(w.years.slice(0, 3).every((y) => !y.soldLow)).toBe(true);
+    // 1932 onwards: bonds won with deflation, so rebalancing sells equity still far below its peak.
+    expect(w.soldLow).toBeGreaterThan(0);
   });
 });
 

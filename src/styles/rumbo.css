@@ -867,20 +867,6 @@ tr.candidates td {
 .b3 {
   background: var(--accent);
 }
-.fire-settings summary {
-  list-style: none;
-  cursor: default;
-}
-.fire-settings summary::-webkit-details-marker {
-  display: none;
-}
-.fire-settings summary .sec-head h2::after {
-  content: " ›";
-  color: var(--text-3);
-}
-.fire-settings details[open] summary .sec-head h2::after {
-  content: " ⌄";
-}
 .fire-settings h3.sub {
   margin-top: 18px;
 }
@@ -943,4 +929,7 @@ tr.candidates td {
     border-left: 0;
     padding-left: 0;
   }
+}
+.fire-cta {
+  margin: 16px 0 0;
 }

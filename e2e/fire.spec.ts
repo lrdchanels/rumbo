@@ -1,8 +1,22 @@
 // FIRE view on the sample portfolio: configure the goal, read the figures, move a fund to bucket 1.
 
 import { readFileSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { HISTORY_URL } from '../src/lib/history';
+
+/** Opens the FIRE view of the sample portfolio. */
+async function openFire(page: Page) {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
+}
+
+/** Opens the FIRE settings from the FIRE view, fills them and saves. */
+async function configure(page: Page, values: Record<string, string>) {
+  await page.getByRole('link', { name: /^Configurar/ }).click();
+  await expect(page).toHaveURL(/#settings\/fire$/);
+  for (const [k, v] of Object.entries(values)) await page.locator(`input[data-key="${k}"]`).fill(v);
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -17,12 +31,10 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await expect(page.getByText('Valor de tu cartera')).toBeVisible();
   await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
   await expect(page.getByRole('heading', { name: 'Objetivo FIRE' })).toBeVisible();
-
-  await page.locator('input[data-key="net"]').fill('1500');
-  await page.locator('input[data-key="rate"]').fill('2');
-  await page.locator('input[data-key="contribution"]').fill('1500');
-  await page.locator('input[data-key="ret"]').fill('10');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  // The view only shows results: the goal is set in Settings, and the first save comes back here.
+  await expect(page.locator('input[data-key="net"]')).toHaveCount(0);
+  await configure(page, { net: '1500', rate: '2', contribution: '1500', ret: '10' });
+  await expect(page).toHaveURL(/#fire$/);
 
   await expect(page.getByText('Capital objetivo', { exact: true })).toBeVisible();
   await expect(page.getByText('Sueldo posible hoy')).toBeVisible();
@@ -39,8 +51,13 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   // Every fund starts in bucket 3; moving one to bucket 1 shows it there.
   const cash = page.locator('.t-buckets tbody tr').first();
   await expect(cash.locator('td').nth(1)).toHaveText(/^0\s€$/);
-  await page.locator('.fire-settings summary').click();
+  await page.getByRole('link', { name: 'Configurar', exact: true }).click();
   await page.locator('[data-seg="bucket:XX0000000015"] [data-value="1"]').click();
+  await expect(page.locator('[data-seg="bucket:XX0000000015"] [data-value="1"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await page.getByRole('link', { name: 'Ver resultados' }).click();
   await expect(page.locator('.t-buckets tbody tr').first().locator('td').nth(1)).not.toHaveText(/^0\s€$/);
 
   // Another withdrawal path repaints the simulation.
@@ -56,10 +73,8 @@ test('looks for newer historical data and keeps the current one when it is not v
   const csv = readFileSync('test/fixtures/shiller.csv', 'utf8');
   let body = csv;
   await page.route(HISTORY_URL, (route) => route.fulfill({ body, contentType: 'text/csv' }));
-  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
-  await page.locator('input[data-key="net"]').fill('1500');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await openFire(page);
+  await configure(page, { net: '1500' });
   const fetch = page.getByRole('button', { name: 'Buscar datos nuevos' });
 
   await fetch.click();
@@ -80,35 +95,28 @@ test('looks for newer historical data and keeps the current one when it is not v
   await expect(page.getByText('Datos actualizados: ahora llegan hasta 2026.')).toBeVisible();
   await expect(page.getByText(/Datos de Shiller de 1871 a 2026/)).toBeVisible();
   await page.reload();
-  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
-  await page.locator('input[data-key="net"]').fill('1500');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await openFire(page);
+  await configure(page, { net: '1500' });
   await expect(page.getByText(/Datos de Shiller de 1871 a 2026/)).toBeVisible();
 });
 
 test('offers newer historical data even when the goal is out of reach', async ({ page }) => {
-  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
-  await page.locator('input[data-key="net"]').fill('1000000');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await openFire(page);
+  await configure(page, { net: '1000000' });
   await expect(page.getByRole('button', { name: 'Buscar datos nuevos' })).toBeVisible();
 });
 
 test('a change of plan measures the pace from today; a change of display does not', async ({ page }) => {
-  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
-  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'FIRE' }).click();
-  await page.locator('input[data-key="net"]').fill('1500');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await openFire(page);
+  await configure(page, { net: '1500' });
   await expect(page.getByText('Plan FIRE guardado.', { exact: true })).toBeVisible();
 
+  // Later saves stay in Settings.
   await expect(page.locator('.toast.visible')).toHaveCount(0, { timeout: 10_000 });
-  await page.locator('.fire-settings summary').click();
-  await page.locator('input[data-key="horizon"]').fill('50');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await configure(page, { horizon: '50' });
   await expect(page.locator('.toast.visible')).toHaveText('Plan FIRE guardado.');
+  await expect(page).toHaveURL(/#settings\/fire$/);
 
-  await page.locator('.fire-settings summary').click();
   await page.locator('input[data-key="contribution"]').fill('2000');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(page.getByText(/El ritmo se mide desde hoy porque ha cambiado el plan/)).toBeVisible();

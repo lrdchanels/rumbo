@@ -9,7 +9,6 @@ import {
   type Accumulation,
   accumulate,
   atGoal,
-  type Bracket,
   type Bucket,
   bucketMoves,
   bucketOf,
@@ -18,6 +17,7 @@ import {
   contributedSince,
   expectedAt,
   type FireConfig,
+  fixedMix,
   gainFor,
   grossFor,
   historicalPath,
@@ -35,11 +35,9 @@ import {
   type Params,
   pace,
   paramsOf,
-  planChanged,
   recommendedSize,
   refillAmounts,
   requiredReturn,
-  SAVINGS_BRACKETS,
   type SizeComparison,
   type SourceFund,
   splitMoves,
@@ -65,7 +63,7 @@ import {
   percent,
   signClass,
 } from '../ui/format';
-import { el, esc, html, type Raw, raw } from '../ui/html';
+import { el, esc, html, type Raw } from '../ui/html';
 import { table } from '../ui/table';
 import { toast } from '../ui/toast';
 import type { View, ViewContext } from './types';
@@ -78,14 +76,12 @@ interface FireState {
   path?: PathKind;
   /** Year in which the user would like to arrive (what-if). */
   byYear?: number;
-  /** Tax brackets being edited. */
-  brackets?: Bracket[];
 }
 
 /** Above this return the arrival date is flagged as optimistic (long-run global equity: 7–8 %). */
 const OPTIMISTIC = 8;
 
-const fund = (isin: string) => fundName(nameOf(isin));
+export const fund = (isin: string) => fundName(nameOf(isin));
 
 /** The record in use: a downloaded one when it is newer and passes the check, else the bundled one. */
 const currentHistory = () => newerHistory(BUNDLED_HISTORY, store.history.value.data);
@@ -138,7 +134,7 @@ function compute(m: Model, cfg: FireConfig) {
 type Fire = ReturnType<typeof compute>;
 
 /** Starting point to measure the pace from: today, with today's capital and expected arrival. */
-function startPoint(m: Model, cfg: FireConfig): NonNullable<FireConfig['start']> {
+export function startPoint(m: Model, cfg: FireConfig): NonNullable<FireConfig['start']> {
   const f = compute(m, cfg);
   return { day: m.today, capital: f.capital, fireMonth: f.acc.fireMonth, values: f.values };
 }
@@ -170,9 +166,9 @@ export const fire: View = {
           <section class="block">
             ${section(t('fire.title'), t('fire.intro'))}
             <p class="note fire-lead">${t('fire.intro.more')}</p>
+            <p class="fire-cta"><a class="btn primary" href="#settings/fire">${t('fire.configure.first')}</a></p>
           </section>`),
       );
-      root.append(settingsBlock(m, ctx, s, true));
       return;
     }
     const f = compute(m, cfg);
@@ -180,7 +176,6 @@ export const fire: View = {
     root.append(arrivalBlock(m, f, s, ctx));
     bucketsBlock(root, m, f);
     robustnessBlock(root, m, f, s, ctx);
-    root.append(settingsBlock(m, ctx, s, false));
   },
 };
 
@@ -228,6 +223,7 @@ function headBlock(m: Model, f: Fire): HTMLElement {
           rate: number(cfg.rate, 1),
           ceiling: number(Math.max(cfg.ceiling, cfg.rate), 1),
         }),
+        html`<a class="btn small" href="#settings/fire">${t('fire.configure')}</a>`,
       )}
       <div class="figs fire-figs">
         ${fig(t('fire.fig.capital'), money0(capital), t('fire.fig.capital.note', { count: f.pos.length }))}
@@ -397,7 +393,7 @@ function projectionChart(node: HTMLElement, m: Model, f: Fire, acc: Accumulation
 
 /* ---------- buckets and transfers ---------- */
 
-const BUCKET_NAMES = () => [t('fire.bucket.1'), t('fire.bucket.2'), t('fire.bucket.3')];
+export const BUCKET_NAMES = () => [t('fire.bucket.1'), t('fire.bucket.2'), t('fire.bucket.3')];
 
 function bucketsBlock(root: HTMLElement, m: Model, f: Fire) {
   const { values, capital, grossNow, acc, p, cfg } = f;
@@ -579,7 +575,12 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
 /* ---------- robustness ---------- */
 
 /** The historical record and the comparison of sizes take a moment: kept while nothing changes. */
-let cached: { key: string; hist: ReturnType<typeof history>; sizes: SizeComparison[] } | null = null;
+let cached: {
+  key: string;
+  hist: ReturnType<typeof history>;
+  sizes: SizeComparison[];
+  fixed: SizeComparison;
+} | null = null;
 
 function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) {
   const key = JSON.stringify([
@@ -587,7 +588,13 @@ function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) 
     totals,
     lots.map((l) => [l.day, l.cost, l.value, l.bucket]),
   ]);
-  if (cached?.key !== key) cached = { key, hist: history(lots, p), sizes: compareSizes(lots, p, totals) };
+  if (cached?.key !== key)
+    cached = {
+      key,
+      hist: history(lots, p),
+      sizes: compareSizes(lots, p, totals),
+      fixed: fixedMix(lots, p),
+    };
   return cached;
 }
 
@@ -655,7 +662,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     ...atGoal(p, acc.fireMonth),
     horizon: ageStart === null ? p.horizon : Math.max(Math.min(p.horizon, 100 - ageStart), 1),
   };
-  const { hist: h, sizes } = historical(acc.lots, ps, cfg.compareYears);
+  const { hist: h, sizes, fixed } = historical(acc.lots, ps, cfg.compareYears);
   const starts = historyStarts(ps.history);
   const fig = (label: string, value: string, note = '', cls = '') =>
     html`<div class="fig"><span>${label}</span><b class="${cls}">${value}</b>${note ? html`<small>${note}</small>` : ''}</div>`;
@@ -744,7 +751,9 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
           key: 'total',
           title: t('fire.cmp.years'),
           fmt: (v, r) =>
-            html`${t('fire.cmp.split', { total: number(v as number, 1), cash: number(r.cash, 1), bonds: number(r.bonds, 1) })}${r.total === best ? chip(t('fire.cmp.best'), 'up') : ''}${Math.abs(r.total - mine) < 1e-9 ? chip(t('fire.cmp.yours'), 'neutral') : ''}`,
+            r.fixed
+              ? t('fire.cmp.fixed', { total: number(v as number, 1) })
+              : html`${t('fire.cmp.split', { total: number(v as number, 1), cash: number(r.cash, 1), bonds: number(r.bonds, 1) })}${r.total === best ? chip(t('fire.cmp.best'), 'up') : ''}${Math.abs(r.total - mine) < 1e-9 ? chip(t('fire.cmp.yours'), 'neutral') : ''}`,
         },
         { key: 'defensive', title: t('fire.cmp.defensive'), num: true, fmt: (v) => percent(v as number, 0) },
         { key: 'soldLow', title: t('fire.cmp.soldLow'), num: true, fmt: (v) => number(v as number, 1) },
@@ -757,9 +766,10 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         { key: 'median', title: t('fire.cmp.median'), num: true, fmt: (v) => money0(v as number) },
         { key: 'worst', title: t('fire.cmp.worst'), num: true, fmt: (v) => money0(v as number) },
       ],
-      sizes,
+      [...sizes, fixed],
     ),
     el(html`<p class="note">${t('fire.cmp.note')}</p>`),
+    el(html`<p class="note">${t('fire.cmp.fixed.note')}</p>`),
   );
 }
 
@@ -807,226 +817,4 @@ function simChart(node: HTMLElement, years: WithdrawalYear[], yearLabel: (y: num
     },
     300,
   );
-}
-
-/* ---------- configuration ---------- */
-
-type NumKey = {
-  [K in keyof FireConfig]: FireConfig[K] extends number ? K : never;
-}[keyof FireConfig];
-
-function settingsBlock(m: Model, ctx: ViewContext, s: FireState, open: boolean): HTMLElement {
-  const cfg = store.config.value.fire;
-  const lastMonths = m.closedMonths.slice(-12);
-  const suggested = lastMonths.length
-    ? Math.max(Math.round(sum(lastMonths) / lastMonths.length / 10) * 10, 0)
-    : 0;
-  const value = (k: NumKey) => (k === 'contribution' && !cfg.net && !cfg.contribution ? suggested : cfg[k]);
-  const num = (k: NumKey, label: string, step: number, suffix: string, hint = '') => html`
-    <label class="field"><span>${label}</span><span class="with-suffix"><input type="number" step="${step}" min="0" data-key="${k}" value="${value(k)}" inputmode="decimal"><i>${suffix}</i></span>${hint ? html`<small>${hint}</small>` : ''}</label>`;
-  s.brackets ??= cfg.taxBrackets.map((b) => ({ ...b }));
-  const brackets = s.brackets;
-
-  const box = el(html`
-    <section class="block fire-settings">
-      <details ${open ? raw('open') : ''}>
-        <summary>${section(t('fire.cfg.title'), t('fire.cfg.sub'))}</summary>
-        <h3 class="sub">${t('fire.cfg.goal')}</h3>
-        <div class="fields">
-          ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'), t('fire.cfg.net.hint'))}
-          ${num('rate', t('fire.cfg.rate'), 0.1, '%', t('fire.cfg.rate.hint'))}
-          ${num('ceiling', t('fire.cfg.ceiling'), 0.1, '%', t('fire.cfg.ceiling.hint'))}
-          ${num('contribution', t('fire.cfg.contribution'), 50, t('fire.unit.month'), t('fire.cfg.contribution.hint'))}
-          ${num('ret', t('fire.cfg.ret'), 0.5, '%', t('fire.cfg.ret.hint'))}
-          ${num('inflation', t('fire.cfg.inflation'), 0.1, '%', t('fire.cfg.inflation.hint'))}
-          ${num('birthYear', t('fire.cfg.birthYear'), 1, '', t('fire.cfg.birthYear.hint'))}
-        </div>
-        <h3 class="sub">${t('fire.cfg.buckets')}</h3>
-        <div class="fields">
-          ${num('cashYears', t('fire.cfg.cashYears'), 0.5, t('fire.unit.years'), t('fire.cfg.cashYears.hint'))}
-          ${num('bondYears', t('fire.cfg.bondYears'), 0.5, t('fire.unit.years'), t('fire.cfg.bondYears.hint'))}
-          ${num('drawdownLimit', t('fire.cfg.drawdownLimit'), 1, '%', t('fire.cfg.drawdownLimit.hint'))}
-          ${num('cashReturn', t('fire.cfg.cashReturn'), 0.1, '%', t('fire.cfg.nominal.hint'))}
-          ${num('bondReturn', t('fire.cfg.bondReturn'), 0.1, '%', t('fire.cfg.nominal.hint'))}
-        </div>
-        <h3 class="sub">${t('fire.cfg.sim')}</h3>
-        <div class="fields">
-          ${num('horizon', t('fire.cfg.horizon'), 1, t('fire.unit.years'), t('fire.cfg.horizon.hint'))}
-          ${num('equityHaircut', t('fire.cfg.equityHaircut'), 0.5, '%', t('fire.cfg.equityHaircut.hint'))}
-          <label class="field"><span>${t('fire.cfg.compareYears')}</span><input class="compare-years" value="${cfg.compareYears.join(', ')}"><small>${t('fire.cfg.compareYears.hint')}</small></label>
-        </div>
-        <h3 class="sub">${t('fire.cfg.tax')}</h3>
-        <p class="note fire-tax-note">${t('fire.cfg.tax.hint')}</p>
-        <div class="fire-brackets">
-          ${brackets.map(
-            (b, i) => html`
-              <div class="fire-bracket">
-                ${
-                  b.upTo === null
-                    ? html`<span class="fire-bracket-rest">${t('fire.cfg.bracket.rest')}</span>`
-                    : html`<label class="with-suffix"><span class="muted">${t('fire.cfg.bracket.upTo')}</span><input type="number" min="0" step="1000" data-bracket="${i}" data-part="upTo" value="${b.upTo}"><i>€</i></label>`
-                }
-                <label class="with-suffix"><input type="number" min="0" max="100" step="0.5" data-bracket="${i}" data-part="rate" value="${b.rate}"><i>%</i></label>
-                ${b.upTo !== null && brackets.length > 1 ? html`<button class="link" data-do="removeBracket" data-index="${i}" aria-label="${t('fire.cfg.bracket.remove')}">×</button>` : ''}
-              </div>`,
-          )}
-          <div class="fire-bracket-actions">
-            <button class="btn small" data-do="addBracket">${t('fire.cfg.bracket.add')}</button>
-            <button class="btn small" data-do="resetBrackets">${t('fire.cfg.bracket.reset')}</button>
-          </div>
-        </div>
-        <div class="fields">
-          ${num('wealthExempt', t('fire.cfg.wealthExempt'), 10000, '€', t('fire.cfg.wealthExempt.hint'))}
-          ${num('wealthRate', t('fire.cfg.wealthRate'), 0.05, '%', t('fire.cfg.wealthRate.hint'))}
-        </div>
-        <h3 class="sub">${t('fire.cfg.assign')}</h3>
-        <p class="note">${t('fire.cfg.assign.hint')}</p>
-        ${assignTable(m, cfg)}
-        <div class="save-actions">
-          <button class="btn primary" data-do="save">${t('fire.cfg.save')}</button>
-          ${cfg.start ? html`<button class="btn" data-do="restart">${t('fire.cfg.restart')}</button>` : ''}
-          ${cfg.start ? html`<span class="note">${t('fire.cfg.startedOn', { date: monthLong(monthKey(cfg.start.day)) })}</span>` : ''}
-        </div>
-      </details>
-    </section>`);
-
-  // Bracket drafts survive repaints in ctx.state until saved.
-  box.addEventListener('input', (e) => {
-    const i = e.target as HTMLInputElement;
-    if (!i.dataset.bracket) return;
-    const b = brackets[Number(i.dataset.bracket)]!;
-    const v = Number(i.value);
-    if (i.dataset.part === 'rate') b.rate = v;
-    else b.upTo = v;
-  });
-
-  box.addEventListener('click', async (e) => {
-    const target = e.target as Element;
-    const seg = target.closest<HTMLElement>('[data-seg^="bucket:"], [data-seg^="class:"]');
-    const option = target.closest<HTMLElement>('[data-value]');
-    if (seg && option) {
-      const [kind, id] = [
-        seg.dataset.seg!.split(':')[0],
-        seg.dataset.seg!.slice(seg.dataset.seg!.indexOf(':') + 1),
-      ];
-      const b = Number(option.dataset.value) as Bucket;
-      const isins = kind === 'class' ? (m.planClasses.find((c) => c.name === id)?.isins ?? []) : [id];
-      const before = { ...cfg, buckets: { ...cfg.buckets } };
-      await store.config.update((c) => {
-        for (const i of isins) {
-          if (b === 3) delete c.fire.buckets[i];
-          else c.fire.buckets[i] = b;
-        }
-        // Another bucket is another plan: the pace starts again (on the next paint's model).
-        if (c.fire.start && planChanged(before, c.fire)) c.fire.start = startPoint(m, c.fire);
-      });
-      ctx.recompute();
-      return;
-    }
-    const b = target.closest<HTMLElement>('[data-do]');
-    if (!b) return;
-    const what = b.dataset.do;
-    if (what === 'addBracket') {
-      const last = brackets.filter((x) => x.upTo !== null).at(-1);
-      brackets.splice(brackets.length - 1, 0, { upTo: (last?.upTo ?? 0) + 10000, rate: last?.rate ?? 0 });
-      ctx.rerender();
-    } else if (what === 'removeBracket') {
-      brackets.splice(Number(b.dataset.index), 1);
-      ctx.rerender();
-    } else if (what === 'resetBrackets') {
-      s.brackets = SAVINGS_BRACKETS.map((x) => ({ ...x }));
-      ctx.rerender();
-    } else if (what === 'save') {
-      const next = readSettings(box, cfg, brackets);
-      if (typeof next === 'string') {
-        toast(next, 'error');
-        return;
-      }
-      const restart = cfg.start !== null && planChanged(cfg, next);
-      await store.config.update((c) => {
-        c.fire = next;
-        if ((!c.fire.start || restart) && c.fire.net > 0) c.fire.start = startPoint(m, c.fire);
-      });
-      s.brackets = undefined;
-      toast(t(restart ? 'fire.cfg.savedRestarted' : 'fire.cfg.saved'));
-      ctx.rerender();
-    } else if (what === 'restart') {
-      await store.config.update((c) => {
-        c.fire.start = startPoint(m, c.fire);
-      });
-      ctx.rerender();
-    }
-  });
-  return box;
-}
-
-/** The form's values, or the text of what is wrong. */
-function readSettings(box: HTMLElement, cfg: FireConfig, brackets: Bracket[]): FireConfig | string {
-  const next: FireConfig = { ...cfg, buckets: { ...cfg.buckets }, taxBrackets: [] };
-  for (const i of box.querySelectorAll<HTMLInputElement>('input[data-key]')) {
-    const v = Number(i.value);
-    if (i.value.trim() === '' || !Number.isFinite(v) || v < 0) return t('fire.cfg.invalid');
-    (next as unknown as Record<string, number>)[i.dataset.key!] = v;
-  }
-  next.birthYear = Math.round(next.birthYear);
-  next.horizon = Math.min(Math.max(Math.round(next.horizon), 1), 80);
-  next.ceiling = Math.max(next.ceiling, next.rate);
-  if (next.rate <= 0) return t('fire.cfg.invalid');
-  const years = box
-    .querySelector<HTMLInputElement>('.compare-years')!
-    .value.split(/[;,\s]+/)
-    .filter(Boolean)
-    .map(Number);
-  if (!years.length || years.some((y) => !Number.isFinite(y) || y < 0 || y > 40))
-    return t('fire.cfg.invalid');
-  next.compareYears = [...new Set(years)].sort((a, b) => a - b);
-  const sorted = brackets.filter((b) => b.upTo !== null).sort((a, b) => a.upTo! - b.upTo!);
-  const rest = brackets.find((b) => b.upTo === null) ?? { upTo: null, rate: sorted.at(-1)?.rate ?? 0 };
-  next.taxBrackets = [...sorted, rest].map((b) => ({ upTo: b.upTo, rate: b.rate }));
-  if (next.taxBrackets.some((b) => !(b.rate >= 0 && b.rate <= 100) || (b.upTo !== null && !(b.upTo > 0))))
-    return t('fire.cfg.invalid');
-  return next;
-}
-
-/** Bucket of each open fund, grouped by plan class; a class can be moved at once. */
-function assignTable(m: Model, cfg: FireConfig): Raw {
-  const names = BUCKET_NAMES();
-  const options = ([0, 1, 2, 3] as const).map((b) => ({
-    value: String(b),
-    text: b === 0 ? t('fire.assign.out') : String(b),
-    label: b === 0 ? t('fire.assign.out') : names[b - 1]!,
-  }));
-  const open = m.pos.filter((x) => x.units > 0);
-  const groups: { name: string; cls: string | null; isins: string[] }[] = [];
-  const seen = new Set<string>();
-  for (const c of m.planClasses) {
-    const isins = open.map((x) => x.isin).filter((i) => c.isins.includes(i));
-    if (!isins.length) continue;
-    groups.push({ name: c.name, cls: c.name, isins });
-    for (const i of isins) seen.add(i);
-  }
-  const rest = open.map((x) => x.isin).filter((i) => !seen.has(i));
-  if (rest.length) groups.push({ name: t('plan.outside'), cls: null, isins: rest });
-  const value = (isin: string) => open.find((x) => x.isin === isin)?.value ?? 0;
-  return html`
-    <div class="fire-assign">
-      ${groups.map((g) => {
-        const buckets = new Set(g.isins.map((i) => bucketOf(cfg, i)));
-        const common = buckets.size === 1 ? [...buckets][0]! : null;
-        return html`
-          <div class="fire-assign-group">
-            <div class="fire-assign-row head">
-              <span>${g.name}</span>
-              ${g.cls !== null && g.isins.length > 1 ? segmented(`class:${g.cls}`, options, common === null ? '' : String(common)) : html`<span></span>`}
-            </div>
-            ${g.isins.map(
-              (i) => html`
-                <div class="fire-assign-row">
-                  <span title="${i}">${fund(i)} <small class="muted">${money0(value(i))}</small></span>
-                  ${segmented(`bucket:${i}`, options, String(bucketOf(cfg, i)))}
-                </div>`,
-            )}
-          </div>`;
-      })}
-    </div>`;
 }
