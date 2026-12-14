@@ -239,3 +239,50 @@ test.describe('on a phone', () => {
     expect(errors).toEqual([]);
   });
 });
+
+test.describe('on a tablet', () => {
+  test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true, isMobile: true });
+
+  test('the header figures, the tables and the touch targets fit', async ({ page }) => {
+    await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+    await expect(page.getByText('Valor de tu cartera')).toBeVisible();
+
+    // Each figure of the header (its chip included) keeps clear of the next column's rule, and its
+    // note is read whole, not cut with an ellipsis.
+    const crowded = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.kpi')].flatMap((k) => {
+        const right = k.getBoundingClientRect().right;
+        const chips = [...k.querySelectorAll<HTMLElement>('.chip')].filter(
+          (e) => e.getBoundingClientRect().right > right - 8 || e.scrollWidth > e.clientWidth + 1,
+        );
+        const cut = [...k.querySelectorAll<HTMLElement>('b, small')].filter(
+          (e) => e.scrollWidth > e.clientWidth + 1,
+        );
+        return [...chips, ...cut].map((e) => e.textContent!.trim());
+      }),
+    );
+    expect(crowded).toEqual([]);
+
+    // A finger can hit the sections (icons only, like a narrow window).
+    const link = await page
+      .getByRole('navigation', { name: 'Secciones' })
+      .getByRole('link')
+      .first()
+      .boundingBox();
+    expect(link!.height).toBeGreaterThanOrEqual(40);
+    expect(link!.width).toBeGreaterThanOrEqual(40);
+
+    // Positions and the tax report fit without scrolling sideways (secondary columns hide).
+    const scrolls = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.table-scroll')].some(
+          (t) => t.scrollWidth > t.clientWidth + 1,
+        ),
+      );
+    for (const view of ['funds', 'tax']) {
+      await page.goto(`/#${view}`);
+      await expect(page.locator('.view table').first()).toBeVisible();
+      expect(await scrolls(), view).toBe(false);
+    }
+  });
+});

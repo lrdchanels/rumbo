@@ -385,6 +385,7 @@ export const en: Messages = {
 
   'evo.title': 'Your portfolio over time',
   'evo.sub': 'Drag on a chart to move around; Ctrl and the wheel to zoom.',
+  'evo.subTouch': 'Drag on a chart to move around; pinch to zoom.',
   'evo.period.year': 'Year to date',
   'evo.period.1y': '1 year',
   'evo.period.3y': '3 years',

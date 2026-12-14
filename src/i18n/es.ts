@@ -389,6 +389,7 @@ export const es = {
 
   'evo.title': 'Tu cartera en el tiempo',
   'evo.sub': 'Arrastra sobre una gráfica para moverte; con Ctrl y la rueda, zoom.',
+  'evo.subTouch': 'Arrastra sobre una gráfica para moverte; pellizca para hacer zoom.',
   'evo.period.year': 'En el año',
   'evo.period.1y': '1 año',
   'evo.period.3y': '3 años',

@@ -105,7 +105,8 @@ export const evolution: View = {
         <section class="block">
           ${section(
             t('evo.title'),
-            t('evo.sub'),
+            // A touch screen has no Ctrl key nor wheel: it pinches.
+            t(matchMedia('(pointer: coarse)').matches ? 'evo.subTouch' : 'evo.sub'),
             segmented(
               'period',
               periods.map((p) => ({ value: p.value, text: t(`evo.period.${p.value}`) })),
