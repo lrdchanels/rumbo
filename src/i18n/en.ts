@@ -703,8 +703,12 @@ export const en: Messages = {
   'fire.col.to': 'To',
   'fire.col.gain': 'Gain carried',
   'fire.col.kind': 'Kind',
-  'fire.moves.title': 'Transfers to set up the buckets',
-  'fire.moves.sub': 'At the goal: {cash} to bucket 1 and {bonds} to bucket 2, from bucket 3.',
+  'fire.moves.title': 'Transfers to set up or refill the buckets',
+  'fire.moves.sub': 'Bucket 1 lacks {cash} and bucket 2, {bonds}.',
+  'fire.moves.fromBonds':
+    'Bucket 1 is refilled from bucket 2, starting with the fund with the smallest gain, and bucket 3 replaces what leaves bucket 2.',
+  'fire.moves.deep':
+    'Bucket 3 is {drop} below its peak, more than your limit: this year nothing is sold to refill bucket 2.',
   'fire.moves.never': 'When the projection reaches the goal, the transfers will show here.',
   'fire.moves.none': 'Your buckets 1 and 2 already cover the target years.',
   'fire.moves.future':

@@ -28,7 +28,9 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await expect(page.getByText('Sueldo posible hoy')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cuándo llegas' })).toBeVisible();
   await expect(page.getByText(/En euros de entonces el objetivo/)).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Traspasos para montar los cubos' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Traspasos para montar o recargar los cubos' }),
+  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tu plan en la historia' })).toBeVisible();
   await expect(page.getByText('Periodos en que se agota')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tamaño de los cubos defensivos' })).toBeVisible();

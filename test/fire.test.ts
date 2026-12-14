@@ -14,8 +14,10 @@ import {
   historicalPath,
   history,
   historyStarts,
+  holdingsDrawdown,
   type Lot,
   lotsOf,
+  lowGainSplit,
   netFor,
   objectivePath,
   type Params,
@@ -23,6 +25,7 @@ import {
   paramsOf,
   planChanged,
   recommendedSize,
+  refillAmounts,
   requiredReturn,
   SAVINGS_BRACKETS,
   savingsTax,
@@ -191,6 +194,71 @@ describe('FIRE: buckets', () => {
     expect(moves.filter((m) => m.bucket === 2).every((m) => m.to === null)).toBe(true);
     expect(moves.find((m) => m.from === 'G')!.sale).toBe(true);
     expect(moves.reduce((a, m) => a + m.amount, 0)).toBeCloseTo(110);
+  });
+});
+
+describe('FIRE: refilling the buckets', () => {
+  it('fills bucket 1 from bucket 2 first, and bucket 3 replaces what bucket 2 gave', () => {
+    expect(refillAmounts(30, 10, 100, false)).toEqual({
+      fromBonds: 30,
+      cashFromEquity: 0,
+      bondsFromEquity: 40,
+    });
+    // Bucket 2 covers only part; empty, it is the first setup: all from bucket 3.
+    expect(refillAmounts(30, 10, 20, false)).toEqual({
+      fromBonds: 20,
+      cashFromEquity: 10,
+      bondsFromEquity: 30,
+    });
+    expect(refillAmounts(30, 10, 0, false)).toEqual({
+      fromBonds: 0,
+      cashFromEquity: 30,
+      bondsFromEquity: 10,
+    });
+  });
+
+  it('in a deep drawdown bucket 3 only covers what bucket 2 cannot give bucket 1', () => {
+    expect(refillAmounts(30, 10, 100, true)).toEqual({
+      fromBonds: 30,
+      cashFromEquity: 0,
+      bondsFromEquity: 0,
+    });
+    expect(refillAmounts(30, 10, 20, true)).toEqual({
+      fromBonds: 20,
+      cashFromEquity: 10,
+      bondsFromEquity: 0,
+    });
+  });
+
+  it('takes bucket 2 from the fund with the smallest gain first', () => {
+    const lot = (cost: number, value: number): Lot => ({ day: 0, cost, value, bucket: 2 });
+    const s = lowGainSplit(
+      [
+        { isin: 'A', lots: [lot(80, 100)] },
+        { isin: 'B', lots: [lot(50, 60)] },
+        { isin: 'C', lots: [lot(100, 100)] },
+      ],
+      150,
+    );
+    expect([...s]).toEqual([
+      ['C', 100],
+      ['B', 50],
+    ]);
+  });
+
+  it("measures the drawdown of today's holdings from their peak", () => {
+    const cols = new Map([
+      ['X', Float64Array.from([Number.NaN, 10, 20, 15])],
+      ['Y', Float64Array.from([5, 5, 5, 5])],
+    ]);
+    // Values 20, 30, 25 (the first day lacks X): 25 / 30 − 1.
+    expect(
+      holdingsDrawdown({ n: 4, cols }, [
+        { isin: 'X', units: 1 },
+        { isin: 'Y', units: 2 },
+      ]),
+    ).toBeCloseTo(-1 / 6);
+    expect(holdingsDrawdown({ n: 4, cols }, [{ isin: 'Z', units: 1 }])).toBe(0);
   });
 });
 
