@@ -27,6 +27,7 @@ npm run format           # biome --write (format + organise imports + safe fixes
 npm test                 # unit tests; one: npx vitest run -t "backup"
 npm run e2e              # E2E in Chromium on :14290; debug: npx playwright test --ui
 npm run test:rs          # Rust tests; one: cargo test --manifest-path src-tauri/Cargo.toml <name>
+node scripts/history.mjs data.csv > src/lib/history.ts  # FIRE history update: docs/recipes.md
 npm run release -- 0.2.0 # release PR with auto-merge; once merged: npm run release -- 0.2.0 --tag
 npx tauri android dev    # Android on a phone/emulator (needs ANDROID_HOME, NDK_HOME, JDK 17+)
 npx tauri android build --debug --apk --target aarch64   # debug APK

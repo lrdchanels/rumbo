@@ -138,3 +138,22 @@ Palette and radius in `src/styles/tokens.css` (light and both dark blocks). Font
 `platform.pickFiles({ filters: [{ name: 'Excel', extensions: ['xls', 'xlsx'] }], multiple: true })`
 returns `[{ name, bytes }]`. Parse `bytes` in a pure function in `src/lib/` and unit-test it with
 fixture files in `test/fixtures/`.
+
+## Update the historical returns (FIRE)
+
+`src/lib/history.ts` holds the yearly US returns the FIRE simulation replays. It is generated:
+never edit it by hand. Once a year (or whenever), with Shiller's data as republished by
+[datasets/s-and-p-500](https://github.com/datasets/s-and-p-500):
+
+```sh
+curl -o /tmp/shiller.csv https://raw.githubusercontent.com/datasets/s-and-p-500/main/data/data.csv
+node scripts/history.mjs /tmp/shiller.csv > src/lib/history.ts && npm run format
+npm run check
+```
+
+Only complete years (January to January, with dividends published) go in. The view works out the
+range of years and periods by itself. `test/fire.test.ts` checks the long-run means: if it fails,
+check the CSV before touching the limits. If that repository disappears, export the same columns
+(Date, SP500, Dividend, Earnings, Consumer Price Index, Long Interest Rate, Real Price, Real
+Dividend) from Shiller's spreadsheet at shillerdata.com. Users get the new data with the next
+release.
