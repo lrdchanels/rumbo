@@ -17,8 +17,10 @@
 //    deep drawdown, unless bucket 2 is spent (then only bucket 1 is kept full). The salary keeps
 //    its real value while it fits in the ceiling rate; when it does not, it rises only as far as the
 //    ceiling allows and never goes down in euros.
-// Orientative: no other income, the tax scale of the configuration, yearly steps.
+// Orientative: no other income (so the personal allowance shelters the first euros of gain, raised at
+// 65 and 75 when the age is known), the tax scale of the configuration, yearly steps.
 
+import { type Day, yearOf } from './dates';
 import type { HistoryData } from './history';
 import { BUNDLED_HISTORY } from './history-data';
 import { TOL } from './movements';
@@ -40,6 +42,11 @@ export const SAVINGS_BRACKETS: readonly Bracket[] = [
   { upTo: 300000, rate: 27 },
   { upTo: null, rate: 30 },
 ];
+
+/** State personal allowance (art. 57 LIRPF) and what it rises to from 65 and from 75 years old. */
+export const PERSONAL_ALLOWANCE = 5550;
+const ALLOWANCE_65 = 1150;
+const ALLOWANCE_75 = 1400;
 
 /** Where the plan started measuring: capital and expected months to the goal on that day. */
 export interface FireStart {
@@ -82,6 +89,9 @@ export interface FireConfig {
   /** Wealth tax: exempt amount and average rate (%) over the rest; 0 = not paid. */
   wealthExempt: number;
   wealthRate: number;
+  /** Personal allowance (mínimo personal) in €: without other income it shelters the first euros of
+   *  the savings base (art. 56.2 LIRPF). Raised by law at 65 and 75 when the year of birth is known. */
+  allowance: number;
   /** Bucket of each ISIN; missing = 3. */
   buckets: Record<string, Bucket>;
   start: FireStart | null;
@@ -106,6 +116,7 @@ export const fireDefaults = (): FireConfig => ({
   taxBrackets: SAVINGS_BRACKETS.map((b) => ({ ...b })),
   wealthExempt: 700_000,
   wealthRate: 0,
+  allowance: PERSONAL_ALLOWANCE,
   buckets: {},
   start: null,
 });
@@ -123,6 +134,9 @@ const PLAN_KEYS = [
   'bondReturn',
   'wealthExempt',
   'wealthRate',
+  'allowance',
+  // The age raises the personal allowance at 65 and 75.
+  'birthYear',
 ] as const;
 
 /** Whether `b` changes the plan the pace is measured against (not only how it is shown). */
@@ -154,6 +168,10 @@ export interface Params {
   brackets: readonly Bracket[];
   wealthExempt: number;
   wealthRate: number;
+  /** Personal allowance under 65, from 65 and from 75, in €. */
+  allowance: readonly [number, number, number];
+  /** Age at the start of the phase (today, or the goal after `atGoal`); null = unknown. */
+  age: number | null;
   /** Record the historical simulation replays. */
   history: HistoryData;
 }
@@ -162,7 +180,7 @@ export interface Params {
 const sortBrackets = (bs: readonly Bracket[]) =>
   [...bs].sort((a, b) => (a.upTo ?? Infinity) - (b.upTo ?? Infinity));
 
-export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY): Params => ({
+export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY, today?: Day): Params => ({
   net: c.net * 12,
   rate: c.rate / 100,
   ceiling: Math.max(c.ceiling, c.rate) / 100,
@@ -179,6 +197,8 @@ export const paramsOf = (c: FireConfig, history: HistoryData = BUNDLED_HISTORY):
   brackets: sortBrackets(c.taxBrackets),
   wealthExempt: c.wealthExempt,
   wealthRate: c.wealthRate / 100,
+  allowance: [c.allowance, c.allowance + ALLOWANCE_65, c.allowance + ALLOWANCE_65 + ALLOWANCE_75],
+  age: c.birthYear > 0 && today !== undefined ? yearOf(today) - c.birthYear : null,
   history,
 });
 
@@ -193,17 +213,40 @@ export function atGoal(p: Params, months: number): Params {
     ...p,
     brackets: p.brackets.map((b) => ({ ...b, upTo: b.upTo === null ? null : b.upTo * k })),
     wealthExempt: p.wealthExempt * k,
+    allowance: p.allowance.map((a) => a * k) as unknown as Params['allowance'],
+    age: p.age === null ? null : p.age + months / 12,
   };
 }
+
+/** The parameters `years` later in the same phase: only the age moves (and with it the allowance). */
+export const later = <T extends Tax>(t: T, years: number): T =>
+  t.age === null || t.age === undefined || years === 0 ? t : { ...t, age: t.age + years };
 
 /* ---------- tax ---------- */
 
 /** What the taxes of a year depend on. */
-export type Tax = Pick<Params, 'brackets' | 'wealthExempt' | 'wealthRate'>;
+export type Tax = Pick<Params, 'brackets' | 'wealthExempt' | 'wealthRate'> &
+  Partial<Pick<Params, 'allowance' | 'age'>>;
 
-/** Income tax of a yearly gain on the savings scale (a loss pays nothing). */
-export function savingsTax(gain: number, brackets: readonly Bracket[]): number {
+/** Personal allowance for the age of `t` (the one under 65 when the age is unknown). */
+export const allowanceOf = (t: Tax): number => {
+  if (!t.allowance) return 0;
+  const age = t.age ?? null;
+  return t.allowance[age === null || age < 65 ? 0 : age < 75 ? 1 : 2];
+};
+
+/**
+ * Income tax of a yearly gain on the savings scale (a loss pays nothing). The personal allowance,
+ * with no other income, is taxed at zero: the scale on the gain minus the scale on the allowance
+ * (art. 56.2 and 63.2 LIRPF).
+ */
+export function savingsTax(gain: number, brackets: readonly Bracket[], allowance = 0): number {
   if (!(gain > 0) || !brackets.length) return 0;
+  const sheltered = Math.min(Math.max(allowance, 0), gain);
+  return scaleTax(gain, brackets) - (sheltered > 0 ? scaleTax(sheltered, brackets) : 0);
+}
+
+function scaleTax(gain: number, brackets: readonly Bracket[]): number {
   let tax = 0;
   let from = 0;
   for (const b of brackets) {
@@ -251,17 +294,28 @@ export function lotsOf(
   return lots.sort((a, b) => a.day - b.day);
 }
 
+/** Several queues read one after the other as one queue, without copying them (the withdrawal
+ *  phase spends bucket 1, then 2, then 3). */
+export class Chain {
+  constructor(readonly parts: readonly (readonly Lot[])[]) {}
+}
+
+/** Lots in FIFO order: one queue or a chain of them. */
+export type Lots = readonly Lot[] | Chain;
+
 /** Gain of taking `amount` of value FIFO (in the order of `lots`) without touching them. What goes
  *  beyond the lots has no gain. */
-export function gainFor(lots: readonly Lot[], amount: number): number {
+export function gainFor(lots: Lots, amount: number): number {
   let left = amount;
   let gain = 0;
-  for (const l of lots) {
-    if (left <= TOL) break;
-    if (l.value <= TOL) continue;
-    const f = Math.min(left / l.value, 1);
-    gain += f * (l.value - l.cost);
-    left -= f * l.value;
+  for (const part of lots instanceof Chain ? lots.parts : [lots]) {
+    for (const l of part) {
+      if (left <= TOL) return gain;
+      if (l.value <= TOL) continue;
+      const f = Math.min(left / l.value, 1);
+      gain += f * (l.value - l.cost);
+      left -= f * l.value;
+    }
   }
   return gain;
 }
@@ -295,25 +349,58 @@ function put(queue: Lot[], pieces: readonly Lot[], bucket: 1 | 2 | 3): void {
   }
 }
 
-const worth = (lots: readonly Lot[]) => lots.reduce((s, l) => s + l.value, 0);
+const worth = (lots: Lots): number => {
+  let s = 0;
+  for (const part of lots instanceof Chain ? lots.parts : [lots]) for (const l of part) s += l.value;
+  return s;
+};
 
 /** Net that remains of a gross withdrawal after its taxes (`capital` = what the lots are worth). */
-export function netFor(gross: number, lots: readonly Lot[], t: Tax, capital = worth(lots)): number {
-  return gross - savingsTax(gainFor(lots, gross), t.brackets) - wealthTax(capital, t);
+export function netFor(gross: number, lots: Lots, t: Tax, capital = worth(lots)): number {
+  return gross - savingsTax(gainFor(lots, gross), t.brackets, allowanceOf(t)) - wealthTax(capital, t);
 }
 
-/** Gross withdrawal that leaves `net` after taxes (bisection: the net grows with the gross). */
-export function grossFor(net: number, lots: readonly Lot[], t: Tax, capital = worth(lots)): number {
+/**
+ * Gross withdrawal that leaves `net` after taxes. The net grows with the gross and is linear between
+ * the lots' and brackets' edges, so a bracketed regula falsi (Illinois) lands on it in a few steps;
+ * it never leaves the bracket, so it cannot do worse than bisection. Returns a gross whose net is at
+ * least `net` and within a thousandth of a cent of it.
+ */
+export function grossFor(net: number, lots: Lots, t: Tax, capital = worth(lots)): number {
   if (!(net > 0)) return 0;
   const top = Math.max(0, ...t.brackets.map((b) => b.rate)) / 100;
+  const f = (g: number) => netFor(g, lots, t, capital) - net;
   let lo = net;
+  let flo = f(lo);
+  if (flo >= 0) return lo;
   let hi = (net + t.wealthRate * capital) / Math.max(1 - top, 0.05) + 1;
+  let fhi = f(hi);
   // A scale near 100 % needs more: widen until the net is reached.
-  for (let i = 0; i < 60 && netFor(hi, lots, t, capital) < net; i++) hi *= 2;
-  for (let i = 0; i < 50; i++) {
-    const mid = (lo + hi) / 2;
-    if (netFor(mid, lots, t, capital) < net) lo = mid;
-    else hi = mid;
+  for (let i = 0; i < 60 && fhi < 0; i++) {
+    lo = hi;
+    flo = fhi;
+    hi *= 2;
+    fhi = f(hi);
+  }
+  // wlo and whi weigh the interpolation (Illinois halves the end that stays); fhi is the real excess.
+  let wlo = flo;
+  let whi = fhi;
+  let side = 0;
+  for (let i = 0; i < 100 && hi - lo > 1e-9 * hi && fhi > 1e-5; i++) {
+    const x = hi - (whi * (hi - lo)) / (whi - wlo);
+    const mid = x > lo && x < hi ? x : (lo + hi) / 2;
+    const fm = f(mid);
+    if (fm < 0) {
+      lo = mid;
+      wlo = fm;
+      if (side === -1) whi /= 2;
+      side = -1;
+    } else {
+      hi = mid;
+      fhi = whi = fm;
+      if (side === 1) wlo /= 2;
+      side = 1;
+    }
   }
   return hi;
 }
@@ -361,8 +448,9 @@ export function accumulate(
     const capital = worth(queue);
     real.push(capital / level);
     const need = p.net * level;
-    if (!fire && p.net > 0 && p.rate > 0 && netFor(p.rate * capital, queue, p, capital) >= need - 0.005) {
-      const gross = grossFor(need, queue, p, capital);
+    const tx = later(p, Math.floor(m / 12));
+    if (!fire && p.net > 0 && p.rate > 0 && netFor(p.rate * capital, queue, tx, capital) >= need - 0.005) {
+      const gross = grossFor(need, queue, tx, capital);
       fire = {
         fireMonth: m,
         target: gross / p.rate / level,
@@ -596,14 +684,16 @@ export interface Refill {
 /**
  * The refill of the strategy, as in the withdrawal phase: bucket 1 gets what it lacks (`toCash`)
  * from bucket 2 as far as bucket 2 has (`bonds`), and from bucket 3 the rest; bucket 2 gets from
- * bucket 3 what it lacked (`toBonds`) and what it just gave, unless bucket 3 is deep in a drawdown.
+ * bucket 3 what it lacks after giving, unless bucket 3 is deep in a drawdown. `toBonds` is what
+ * bucket 2 lacks of its target before giving: negative when it holds more, and then that excess
+ * pays bucket 1 before bucket 3 is touched.
  */
 export function refillAmounts(toCash: number, toBonds: number, bonds: number, deep: boolean): Refill {
   const fromBonds = Math.min(Math.max(toCash, 0), Math.max(bonds, 0));
   return {
     fromBonds,
     cashFromEquity: Math.max(toCash, 0) - fromBonds,
-    bondsFromEquity: deep ? 0 : Math.max(toBonds, 0) + fromBonds,
+    bondsFromEquity: deep ? 0 : Math.max(toBonds + fromBonds, 0),
   };
 }
 
@@ -776,7 +866,10 @@ export function withdrawalPhase(
 ): Withdrawal {
   const of = (b: 1 | 2 | 3) => lots.filter((l) => l.bucket === b && l.value > TOL).map((l) => ({ ...l }));
   const [q1, q2, q3] = [of(1), of(2), of(3)];
-  const g0 = grossFor(p.net, [...q1, ...q2, ...q3], p);
+  const g0 = grossFor(p.net, new Chain([q1, q2, q3]), p);
+  // As the transfers table does it (refillAmounts): bucket 2 pays bucket 1 first, bucket 3 covers
+  // what bucket 2 could not and then refills bucket 2.
+  put(q1, take(q2, cash * g0 - worth(q1)), 1);
   put(q1, take(q3, cash * g0 - worth(q1)), 1);
   put(q2, take(q3, bonds * g0 - worth(q2)), 2);
   const t0 = worth(q1) + worth(q2) + worth(q3);
@@ -797,13 +890,14 @@ export function withdrawalPhase(
     const v3 = worth(q3);
     const total = v1 + v2 + v3;
     wealth.push(total / level);
-    const chain = [...q1, ...q2, ...q3];
+    const chain = new Chain([q1, q2, q3]);
     // The salary keeps its real value while that fits in the ceiling rate; when it does not, it
     // rises only as far as the ceiling allows, and it never goes down in euros.
     const target = p.net * level;
+    const tx = later(p, y);
     if (y === 0) salary = target;
-    else salary = Math.max(salary, Math.min(target, netFor(p.ceiling * total, chain, p, total)));
-    const gross = grossFor(salary, chain, p, total);
+    else salary = Math.max(salary, Math.min(target, netFor(p.ceiling * total, chain, tx, total)));
+    const gross = grossFor(salary, chain, tx, total);
     const row: WithdrawalYear = {
       year: y,
       cash: v1 / level,
@@ -864,7 +958,7 @@ export function withdrawalPhase(
     }
     put(q1, take(q2, cash * next - worth(q1)), 1);
   }
-  if (depleted === null) wealth.push(worth([...q1, ...q2, ...q3]) / level);
+  if (depleted === null) wealth.push(worth(new Chain([q1, q2, q3])) / level);
   else while (wealth.length <= horizon) wealth.push(0);
 
   return {
@@ -959,8 +1053,11 @@ export const fixedMix = (lots: readonly Lot[], p: Params): SizeComparison =>
 /** Order of preference between two sizes: negative when `a` is better. */
 const prefer = (a: SizeComparison, b: SizeComparison): number =>
   a.depleted - b.depleted ||
-  // A salary that falls hurts more than an inheritance that is smaller: 1 € a month is a difference.
-  (Math.abs(a.minSalary - b.minSalary) > 12 ? b.minSalary - a.minSalary : 0) ||
+  // A salary that falls hurts more than an inheritance that is smaller. Under 1 % apart the lowest
+  // salaries are a tie: over a century of returns that is noise, not worth a tenth of the capital.
+  (Math.abs(a.minSalary - b.minSalary) > 0.01 * Math.max(a.minSalary, b.minSalary)
+    ? b.minSalary - a.minSalary
+    : 0) ||
   (Math.abs(a.frozen - b.frozen) > 0.05 ? a.frozen - b.frozen : 0) ||
   (Math.abs(a.worst - b.worst) > 0.5 ? b.worst - a.worst : 0);
 

@@ -262,6 +262,7 @@ export const en: Messages = {
   'summary.noPositions': 'You have no open positions.',
   'summary.waterfall.title': 'What moved your portfolio',
   'summary.portfolio': 'Portfolio',
+  'summary.map.hidden': 'Too small to read on the map: {funds}.',
   'summary.closedFunds': 'Closed funds',
   'summary.rest': 'Rest ({count})',
   'summary.start': 'At the start',
@@ -321,6 +322,11 @@ export const en: Messages = {
   'plan.foot.fixed': {
     one: '{classes} is fixed: you choose the fund and it is not rebalanced.',
     other: '{classes} are fixed: you choose the fund and they are not rebalanced.',
+  },
+  'plan.foot.fire': {
+    one: '{classes} is wholly in FIRE bucket 1 or 2: it leaves the plan and its weight is shared among the other classes by their targets.',
+    other:
+      '{classes} are wholly in FIRE bucket 1 or 2: they leave the plan and their weight is shared among the other classes by their targets.',
   },
   'plan.foot.waiting': {
     one: '{classes} does not reach the minimum ETF order ({min}) or one whole unit: its share goes to the funds this month and what is missing accumulates.',
@@ -711,7 +717,7 @@ export const en: Messages = {
   'fire.moves.fromBonds':
     'Bucket 1 is refilled from bucket 2, starting with the fund with the smallest gain, and bucket 3 replaces what leaves bucket 2.',
   'fire.moves.deep':
-    'Bucket 3 is {drop} below its peak, more than your limit: this year nothing is sold to refill bucket 2.',
+    'Bucket 3 is {drop} below its peak in euros, more than your limit: this year nothing is sold to refill bucket 2. The simulation measures the fall net of inflation, so there it triggers sooner.',
   'fire.moves.never': 'When the projection reaches the goal, the transfers will show here.',
   'fire.moves.none': 'Your buckets 1 and 2 already cover the target years.',
   'fire.moves.future':
@@ -719,7 +725,7 @@ export const en: Messages = {
   'fire.moves.art94':
     'A transfer between funds is not taxed in Spain (art. 94 LIRPF): the destination inherits the cost and date of the oldest lots, and that gain is taxed when you withdraw.',
   'fire.moves.etf': 'ETFs cannot be transferred: taking money out of them is a sale, taxed that year.',
-  'fire.moves.noDest': 'There is no fund in bucket 1 or 2 yet: assign one below, in the settings.',
+  'fire.moves.noDest': 'There is no fund in bucket 1 or 2 yet: assign one in Settings › FIRE.',
   'fire.moves.bonds':
     'For bucket 2, quality bonds of short or medium duration (about 3–5 years), in line with money to be spent in the coming years.',
   'fire.moves.plan':
@@ -730,6 +736,8 @@ export const en: Messages = {
   'fire.robust.title': 'Your plan through history',
   'fire.robust.sub':
     'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the real US returns (Shiller) and equity cut by {haircut} points a year. Past {to}, the record goes on from {from}, so every period has its good and bad years. In today’s euros.',
+  'fire.robust.etf':
+    'You hold ETFs in bucket 2 or 3. The simulation treats every refill as a tax-free transfer; with an ETF it is a sale taxed that year, so the real outcome will be somewhat worse.',
   'fire.robust.never': 'The withdrawal simulation shows once the projection reaches the goal.',
   'fire.hist.depleted': 'Periods that run out',
   'fire.hist.depleted.value': '{count} of {periods}',
@@ -838,6 +846,9 @@ export const en: Messages = {
   'fire.cfg.bracket.reset': 'Restore the state scale',
   'fire.cfg.wealthExempt': 'Wealth tax exemption',
   'fire.cfg.wealthExempt.hint': 'The wealth tax allowance in your region.',
+  'fire.cfg.allowance': 'Personal allowance',
+  'fire.cfg.allowance.hint':
+    'With no other income it is taxed at 0 % in the savings base (5,550 € state). With your year of birth it rises at 65 and 75.',
   'fire.cfg.wealthRate': 'Average wealth tax rate',
   'fire.cfg.wealthRate.hint': 'Average rate on what goes over the allowance; 0 if you pay none.',
   'fire.cfg.assign': 'Which fund goes in each bucket',

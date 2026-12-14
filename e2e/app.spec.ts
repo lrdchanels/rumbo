@@ -205,12 +205,9 @@ test.describe('on a phone', () => {
     expect(bar!.y + bar!.height).toBeCloseTo(844, 0);
     expect(bar!.width).toBe(390);
 
-    for (const link of ['Resumen', 'Plan', 'Evolución', 'Fondos', 'Movimientos', 'Fiscal']) {
-      await nav.getByRole('link', { name: link }).click();
-      await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
-      await page.screenshot({ path: `test-results/phone-${link}.png`, fullPage: false });
-      // Nothing makes the page scroll sideways.
-      const wide = await page.evaluate(() => {
+    // Nothing makes the page scroll sideways or sticks out past the right edge.
+    const overflow = () =>
+      page.evaluate(() => {
         const main = document.querySelector('main')!;
         if (main.scrollWidth - main.clientWidth <= 1) return [];
         // What sticks out past the right edge outside a scrolling box (wide tables scroll in theirs).
@@ -227,7 +224,17 @@ test.describe('on a phone', () => {
               `${e.tagName.toLowerCase()}.${e.className} (${Math.round(e.getBoundingClientRect().right)}px)`,
           );
       });
-      expect(wide, link).toEqual([]);
+    for (const link of ['Resumen', 'Plan', 'Evolución', 'Fondos', 'Movimientos', 'Fiscal']) {
+      await nav.getByRole('link', { name: link }).click();
+      await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
+      await page.screenshot({ path: `test-results/phone-${link}.png`, fullPage: false });
+      expect(await overflow(), link).toEqual([]);
+    }
+    // Settings too: a grid column must not grow to the width of a wide table inside it.
+    for (const sub of ['plan', 'funds', 'fire', 'orders', 'general', 'data', 'about']) {
+      await page.goto(`/#settings/${sub}`);
+      await expect(page.locator('.settings-body')).toBeVisible();
+      expect(await overflow(), `settings/${sub}`).toEqual([]);
     }
     expect(errors).toEqual([]);
   });

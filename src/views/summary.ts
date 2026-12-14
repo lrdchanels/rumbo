@@ -6,7 +6,7 @@ import { day, yearOf } from '../lib/dates';
 import { OUTSIDE_PLAN } from '../lib/plan';
 import { contribution, periodReturns } from '../lib/series';
 import type { Model } from '../model';
-import { type ChartOption, chart, colors, mix, underWhite, valueAxis } from '../ui/charts';
+import { type ChartOption, chart, colors, itemRects, mix, underWhite, valueAxis } from '../ui/charts';
 import { section, segmented } from '../ui/components';
 import { fundName, money0, moneyCompact, moneySigned, percentSigned } from '../ui/format';
 import { el, esc, html } from '../ui/html';
@@ -27,6 +27,77 @@ function returnColour(r: number | null | undefined, cap: number, c: ReturnType<t
   // Mixed with the neutral grey: treemaps do not honour transparency.
   return mix(r >= 0 ? c.up : c.down, c.neutral, 0.25 + 0.75 * k);
 }
+
+/** How much of a fund's label fits in its rectangle of the map: name, euros and return below it
+ *  (the name broken into lines when it needs them and there is height: 'tall'), the name and one line
+ *  of figures, the name and return on one smaller line, or nothing. `cut`: the full name is not
+ *  readable on the map, so it is listed under it. */
+type Fit = 'tall' | 'full' | 'two' | 'one' | 'none';
+const LINE = 16;
+const PAD = 10;
+
+let measurer: CanvasRenderingContext2D | null = null;
+/** Width in pixels of `text` in the map's bold label font. */
+function textWidth(text: string, size: number): number {
+  measurer ??= document.createElement('canvas').getContext('2d');
+  if (!measurer) return text.length * size * 0.6;
+  measurer.font = `600 ${size}px ${getComputedStyle(document.body).fontFamily}`;
+  return measurer.measureText(text).width;
+}
+
+/** Lines `text` takes broken at spaces within `width` (a word wider than the line counts as cut). */
+function wrapLines(text: string, width: number, size: number): { lines: number; cut: boolean } {
+  let lines = 1;
+  let line = '';
+  let cut = false;
+  for (const word of text.split(/\s+/)) {
+    if (textWidth(word, size) > width) cut = true;
+    const next = line ? `${line} ${word}` : word;
+    if (line && textWidth(next, size) > width) {
+      lines++;
+      line = word;
+    } else line = next;
+  }
+  return { lines, cut };
+}
+
+function fitLabel(name: string, w: number, h: number): { fit: Fit; cut: boolean } {
+  const inner = w - PAD;
+  if (inner < 30 || h < LINE + 4) return { fit: 'none', cut: true };
+  const oneLine = textWidth(name, 12.5) <= inner;
+  if (oneLine && h >= 3 * LINE + 8) return { fit: 'full', cut: false };
+  // Broken at spaces only: a word wider than the line would break letter by letter, unreadable.
+  const wrapped = wrapLines(name, inner, 12.5);
+  if (!oneLine && !wrapped.cut && h >= (wrapped.lines + 2) * LINE + 8) return { fit: 'tall', cut: false };
+  if (h >= 3 * LINE + 8) return { fit: 'full', cut: !oneLine };
+  if (h >= 2 * LINE + 6) return { fit: 'two', cut: !oneLine };
+  return { fit: 'one', cut: textWidth(name, 11) > inner };
+}
+
+type Leaf = { name: string; value: number; data: { ret: number } };
+const labelFor = (fit: Fit, width?: number) => {
+  const box = width === undefined ? {} : { width: Math.max(width - PAD, 1) };
+  if (fit === 'none') return { show: false };
+  if (fit === 'one')
+    return {
+      show: true,
+      ...box,
+      fontSize: 11,
+      lineHeight: 14,
+      formatter: (p: Leaf) => `{n|${p.name}}  ${percentSigned(p.data.ret, 1)}`,
+      rich: { n: { fontWeight: 600, fontSize: 11 } },
+    };
+  return {
+    show: true,
+    ...box,
+    // A long name breaks into lines where there is height for them; elsewhere it is cut short.
+    ...(fit === 'tall' ? { overflow: 'break', lineOverflow: 'truncate' } : {}),
+    formatter: (p: Leaf) =>
+      fit !== 'two'
+        ? `{n|${p.name}}\n${money0(p.value)}\n${percentSigned(p.data.ret)}`
+        : `{n|${p.name}}\n${money0(p.value)} · ${percentSigned(p.data.ret, 1)}`,
+  };
+};
 
 export const summary: View = {
   id: 'summary',
@@ -69,7 +140,7 @@ export const summary: View = {
       el(html`
         <section class="block">
           ${section(t('summary.map.title'), t('summary.map.sub'), segmented('period', periods, period))}
-          ${m.pos.length ? html`<div class="chart g-map"></div>` : html`<p class="note">${t('summary.noPositions')}</p>`}
+          ${m.pos.length ? html`<div class="chart g-map"></div><p class="note map-hidden" hidden></p>` : html`<p class="note">${t('summary.noPositions')}</p>`}
         </section>`),
       el(html`
         <section class="block">
@@ -106,26 +177,32 @@ export const summary: View = {
         const label = g === OUTSIDE_PLAN ? t('plan.outside') : g || t('plan.noGroup');
         groups.set(label, [...(groups.get(label) ?? []), p]);
       }
-      const data = [...groups].map(([g, ps]) => {
-        const value = ps.reduce((s, p) => s + p.value, 0);
-        const r = ps.reduce((s, p) => s + (ret.get(p.isin) ?? 0) * p.value, 0) / value;
-        return {
-          name: g,
-          value,
-          ret: r,
-          children: ps.map((p) => {
-            const colour = underWhite(returnColour(ret.get(p.isin), cap, c));
-            return {
-              name: fundName(p.name),
-              value: p.value,
-              ret: ret.get(p.isin),
-              itemStyle: { color: colour },
-              label: { color: '#fff' },
-            };
-          }),
-        };
-      });
-      chart(
+      // Each fund's label is fitted to its rectangle once the map is laid out (and again on resize).
+      const fits = new Map<string, { fit: Fit; width: number; cut: boolean }>();
+      const data = () =>
+        [...groups].map(([g, ps]) => {
+          const value = ps.reduce((s, p) => s + p.value, 0);
+          const r = ps.reduce((s, p) => s + (ret.get(p.isin) ?? 0) * p.value, 0) / value;
+          return {
+            name: g,
+            value,
+            ret: r,
+            children: ps.map((p) => {
+              const colour = underWhite(returnColour(ret.get(p.isin), cap, c));
+              const f = fits.get(p.isin);
+              return {
+                isin: p.isin,
+                name: fundName(p.name),
+                value: p.value,
+                ret: ret.get(p.isin),
+                itemStyle: { color: colour },
+                label: { color: '#fff', ...labelFor(f?.fit ?? 'full', f?.width) },
+              };
+            }),
+          };
+        });
+      const hidden = root.querySelector<HTMLElement>('.map-hidden')!;
+      const map = chart(
         root.querySelector<HTMLElement>('.g-map')!,
         {
           tooltip: {
@@ -135,7 +212,7 @@ export const summary: View = {
           series: [
             {
               type: 'treemap',
-              data,
+              data: data(),
               roam: false,
               nodeClick: false,
               breadcrumb: { show: false },
@@ -178,8 +255,6 @@ export const summary: View = {
                     fontSize: 12,
                     lineHeight: 16,
                     overflow: 'truncate',
-                    formatter: (p: { name: string; value: number; data: { ret: number } }) =>
-                      `{n|${p.name}}\n${money0(p.value)}\n${percentSigned(p.data.ret)}`,
                     rich: { n: { fontWeight: 600, fontSize: 12.5 } },
                   },
                 },
@@ -189,6 +264,38 @@ export const summary: View = {
         },
         430,
       );
+      map.on('finished', () => {
+        const rects = new Map<string, { width: number; height: number }>();
+        for (const r of itemRects(map)) {
+          const isin = (r.item as { isin?: string } | null)?.isin;
+          if (isin) rects.set(isin, r);
+        }
+        let changed = false;
+        for (const p of m.pos) {
+          // A fund too small for ECharts to lay out at all has no rectangle.
+          const r = rects.get(p.isin) ?? { width: 0, height: 0 };
+          const f = { ...fitLabel(fundName(p.name), r.width, r.height), width: r.width };
+          const old = fits.get(p.isin);
+          if (old?.fit === f.fit && old.cut === f.cut && Math.abs(old.width - f.width) < 1) continue;
+          fits.set(p.isin, f);
+          changed = true;
+        }
+        if (!changed) return;
+        map.setOption({ animation: false, series: [{ data: data() }] });
+        // Funds whose full name the map cannot show still get named, under it.
+        const out = m.pos.filter((p) => fits.get(p.isin)?.cut);
+        hidden.hidden = !out.length;
+        hidden.textContent = out.length
+          ? t('summary.map.hidden', {
+              funds: out
+                .map(
+                  (p) =>
+                    `${fundName(p.name)} (${money0(p.value)}, ${percentSigned(ret.get(p.isin) ?? Number.NaN, 1)})`,
+                )
+                .join(' · '),
+            })
+          : '';
+      });
     }
 
     /* ---------- waterfall ---------- */

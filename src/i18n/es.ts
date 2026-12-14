@@ -267,6 +267,7 @@ export const es = {
   'summary.noPositions': 'No tienes posiciones abiertas.',
   'summary.waterfall.title': 'Qué ha movido tu cartera',
   'summary.portfolio': 'Cartera',
+  'summary.map.hidden': 'No caben enteros en el mapa: {funds}.',
   'summary.closedFunds': 'Fondos cerrados',
   'summary.rest': 'Resto ({count})',
   'summary.start': 'Al inicio',
@@ -325,6 +326,11 @@ export const es = {
   'plan.foot.fixed': {
     one: '{classes} es fija: el fondo lo eliges tú y no se rebalancea.',
     other: '{classes} son fijas: el fondo lo eliges tú y no se rebalancean.',
+  },
+  'plan.foot.fire': {
+    one: '{classes} está entera en los cubos 1 o 2 de FIRE: sale del plan y su peso se reparte entre las demás clases según sus objetivos.',
+    other:
+      '{classes} están enteras en los cubos 1 o 2 de FIRE: salen del plan y su peso se reparte entre las demás clases según sus objetivos.',
   },
   'plan.foot.waiting': {
     one: '{classes} no llega a la orden mínima de ETF ({min}) o a una participación entera: su parte va a los fondos este mes y lo que falta se acumula.',
@@ -715,7 +721,7 @@ export const es = {
   'fire.moves.fromBonds':
     'El cubo 1 se recarga desde el cubo 2, empezando por el fondo con menos plusvalía, y el cubo 3 repone lo que sale del cubo 2.',
   'fire.moves.deep':
-    'El cubo 3 está un {drop} por debajo de su máximo, más que tu límite: este año no se vende para rellenar el cubo 2.',
+    'El cubo 3 está un {drop} por debajo de su máximo en euros, más que tu límite: este año no se vende para rellenar el cubo 2. La simulación mide la caída descontando la inflación, así que allí salta antes.',
   'fire.moves.never': 'Cuando la proyección alcance el objetivo, aquí verás los traspasos.',
   'fire.moves.none': 'Tus cubos 1 y 2 ya cubren los años objetivo.',
   'fire.moves.future':
@@ -723,7 +729,7 @@ export const es = {
   'fire.moves.art94':
     'Un traspaso entre fondos no tributa (art. 94 LIRPF): el fondo de destino hereda el coste y la fecha de los lotes más antiguos, y esa plusvalía tributa cuando retiras.',
   'fire.moves.etf': 'Los ETF no admiten traspasos: sacar dinero de ellos es una venta y tributa ese año.',
-  'fire.moves.noDest': 'Aún no hay fondo en el cubo 1 o en el 2: asígnalo abajo, en la configuración.',
+  'fire.moves.noDest': 'Aún no hay fondo en el cubo 1 o en el 2: asígnalo en Ajustes › FIRE.',
   'fire.moves.bonds':
     'Para el cubo 2, renta fija de calidad de duración corta o media (unos 3–5 años), acorde con un dinero que se gastará en los próximos años.',
   'fire.moves.plan':
@@ -734,6 +740,8 @@ export const es = {
   'fire.robust.title': 'Tu plan en la historia',
   'fire.robust.sub':
     'Tu retirada repetida empezando en cada año de {from} a {to} ({periods} periodos de {years} años), con las rentabilidades reales de EE. UU. (Shiller) y la bolsa recortada {haircut} puntos al año. Al llegar a {to}, la serie sigue desde {from}, así que todos los periodos tienen sus años buenos y malos. En euros de hoy.',
+  'fire.robust.etf':
+    'Tienes ETF en los cubos 2 o 3. La simulación trata cada recarga como un traspaso sin impuestos; con un ETF es una venta que tributa ese año, así que el resultado real será algo peor.',
   'fire.robust.never': 'La simulación de la retirada aparece cuando la proyección alcanza el objetivo.',
   'fire.hist.depleted': 'Periodos en que se agota',
   'fire.hist.depleted.value': '{count} de {periods}',
@@ -843,6 +851,9 @@ export const es = {
   'fire.cfg.bracket.reset': 'Restablecer la escala estatal',
   'fire.cfg.wealthExempt': 'Patrimonio exento',
   'fire.cfg.wealthExempt.hint': 'El mínimo exento del Impuesto sobre el Patrimonio en tu comunidad.',
+  'fire.cfg.allowance': 'Mínimo personal',
+  'fire.cfg.allowance.hint':
+    'Sin otras rentas, tributa al 0 % en la base del ahorro (5.550 € estatal). Con tu año de nacimiento sube solo a los 65 y a los 75 años.',
   'fire.cfg.wealthRate': 'Tipo medio del Patrimonio',
   'fire.cfg.wealthRate.hint': 'Tipo medio sobre lo que supera el mínimo exento; 0 si no pagas.',
   'fire.cfg.assign': 'Qué fondo va a cada cubo',

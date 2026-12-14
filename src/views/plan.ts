@@ -370,6 +370,11 @@ function computeAndPaint(root: HTMLElement, m: Model, ctx: ViewContext, o: Order
     foot.push(
       t('plan.foot.waiting', { count: waiting.length, classes: list(waiting), min: money0(s.minEtf!) }),
     );
+  // Classes wholly in the FIRE buckets 1 and 2 left the plan: the targets shown are rescaled.
+  const inFire = m.planClasses
+    .filter((c) => !c.fixed && !c.tactical && !m.classes!.some((x) => x.name === c.name))
+    .map((c) => c.name);
+  if (inFire.length) foot.push(t('plan.foot.fire', { count: inFire.length, classes: list(inFire) }));
   const tactical = m.planClasses.filter((c) => c.tactical);
   if (tactical.length) {
     const totalPos = m.pos.reduce((a, p) => a + p.value, 0);

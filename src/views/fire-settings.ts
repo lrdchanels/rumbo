@@ -90,6 +90,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
         </div>
       </div>
       <div class="fields">
+        ${num('allowance', t('fire.cfg.allowance'), 50, '€', t('fire.cfg.allowance.hint'))}
         ${num('wealthExempt', t('fire.cfg.wealthExempt'), 10000, '€', t('fire.cfg.wealthExempt.hint'))}
         ${num('wealthRate', t('fire.cfg.wealthRate'), 0.05, '%', t('fire.cfg.wealthRate.hint'))}
       </div>

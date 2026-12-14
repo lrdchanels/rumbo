@@ -175,7 +175,8 @@ export function withBands(classes: readonly ClassValue[], orders: Orders = ORDER
 /**
  * Current value and weight of each plan class against its target. Fixed and tactical classes do
  * not count: weights are over the rest. Neither do the funds in `exclude` (the FIRE cash and bond
- * buckets). Open funds outside the plan come out as one more row (OUTSIDE_PLAN) with target 0.
+ * buckets); a class left with none of its funds goes too, and the targets of the others are scaled
+ * back to 100 %. Open funds outside the plan come out as one more row (OUTSIDE_PLAN) with target 0.
  */
 export function weightsByClass(
   pos: readonly { isin: string; value: number }[],
@@ -187,7 +188,23 @@ export function weightsByClass(
     ...exclude,
     ...classes.filter((c) => c.fixed || c.tactical).flatMap((c) => c.isins),
   ]);
-  const inPlan = classes.filter((c) => !c.fixed && !c.tactical);
+  // A class lives wholly outside when it has funds in `exclude`, none held outside it (the others
+  // empty or sold) and the fund the plan would buy (the first, or either of a currency rule) is out
+  // too: it leaves the plan, and the rest share its weight in proportion to their targets (else the
+  // plan would keep buying it). A class still to be bought in bucket 3 stays.
+  const all = classes.filter((c) => !c.fixed && !c.tactical);
+  const held = new Set(pos.filter((p) => p.value > TOL).map((p) => p.isin));
+  const out = (c: PlanClass) => {
+    const buys = c.currency ? [c.currency.hedged, c.currency.unhedged] : c.isins.slice(0, 1);
+    return (
+      c.isins.some((i) => exclude.has(i)) &&
+      !c.isins.some((i) => !exclude.has(i) && held.has(i)) &&
+      buys.every((i) => exclude.has(i))
+    );
+  };
+  const inPlan = all.filter((c) => !out(c));
+  const kept = inPlan.reduce((s, c) => s + c.target, 0);
+  const scale = inPlan.length < all.length && kept > 0 ? all.reduce((s, c) => s + c.target, 0) / kept : 1;
   const classOf = new Map(inPlan.flatMap((c) => c.isins.map((i) => [i, c.name] as const)));
   const value = new Map<string, number>();
   for (const p of pos) {
@@ -198,7 +215,7 @@ export function weightsByClass(
   const rows: ClassValue[] = inPlan.map((c) => ({
     group: c.group,
     name: c.name,
-    target: c.target,
+    target: c.target * scale,
     etf: c.etf,
     isins: c.isins,
     currency: c.currency,

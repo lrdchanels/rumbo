@@ -18,6 +18,10 @@ async function configure(page: Page, values: Record<string, string>) {
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 }
 
+// Each paint of the FIRE view replays every historical period for several bucket sizes (about 1,100
+// withdrawal simulations); these tests repaint it often, so a busy machine needs more than 30 s.
+test.describe.configure({ timeout: 90_000 });
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.clear());

@@ -89,7 +89,7 @@ const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
 
 /** Everything the view paints, from the model and the configuration. */
 function compute(m: Model, cfg: FireConfig) {
-  const p = paramsOf(cfg, currentHistory());
+  const p = paramsOf(cfg, currentHistory(), m.today);
   const included = (isin: string) => bucketOf(cfg, isin) !== 0;
   const pos = m.pos.filter((x) => included(x.isin) && Number.isFinite(x.value));
   const capital = sum(pos.map((x) => x.value));
@@ -500,7 +500,8 @@ function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLEleme
     f.pos.filter((x) => bucketOf(cfg, x.isin) === 3),
   );
   const deep = drop < -f.p.drawdownLimit;
-  const refill = refillAmounts(toCash, toBonds, values[1], deep);
+  // Signed: what bucket 2 holds over its target pays bucket 1 without calling on bucket 3.
+  const refill = refillAmounts(toCash, target[1]! - values[1], values[1], deep);
   const bondFunds = f.pos.filter((x) => bucketOf(cfg, x.isin) === 2);
   const fromBonds = splitMoves(
     bondFunds.map((x) => ({ isin: x.isin, value: x.value, cls: null, etf: m.isEtf(x.isin) })),
@@ -588,13 +589,14 @@ function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) 
     totals,
     lots.map((l) => [l.day, l.cost, l.value, l.bucket]),
   ]);
-  if (cached?.key !== key)
-    cached = {
-      key,
-      hist: history(lots, p),
-      sizes: compareSizes(lots, p, totals),
-      fixed: fixedMix(lots, p),
-    };
+  if (cached?.key !== key) {
+    const sizes = compareSizes(lots, p, totals);
+    // Your own size is usually one of the rows compared: the same runs, not worth repeating.
+    const mine = sizes.find(
+      (r) => Math.abs(r.total - (p.cashYears + p.bondYears)) < 1e-9 && r.cash === p.cashYears,
+    );
+    cached = { key, hist: mine ?? history(lots, p), sizes, fixed: fixedMix(lots, p) };
+  }
   return cached;
 }
 
@@ -702,6 +704,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ${fig(t('fire.hist.worst', { years: ps.horizon }), money0(h.worst), t('fire.hist.from', { year: h.worstYear }))}
       </div>
       <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { amount: money0(h.meanTax) })}</p>
+      ${f.pos.some((x) => bucketOf(cfg, x.isin) >= 2 && m.isEtf(x.isin)) ? html`<p class="note">${t('fire.robust.etf')}</p>` : ''}
     </section>`);
   box.append(dataLine(ps.history, ctx));
 

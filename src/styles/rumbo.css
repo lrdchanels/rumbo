@@ -664,6 +664,8 @@ a.btn {
 }
 .save-actions {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
   margin-top: 18px;
 }
@@ -898,6 +900,7 @@ tr.candidates td {
 }
 .fire-assign {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
   max-width: 760px;
   margin: 8px 0 20px;

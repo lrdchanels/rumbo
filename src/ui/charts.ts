@@ -119,6 +119,31 @@ export function chart(node: HTMLElement, option: ChartOption, height?: number): 
   return c;
 }
 
+/**
+ * Size in pixels of each item of the first series as last laid out, with the data item it came from
+ * (a treemap's rectangles, to fit their labels). ECharts has no public call for it: this reads the
+ * series data, and returns nothing if that ever changes.
+ */
+export function itemRects(c: Chart): { item: unknown; width: number; height: number }[] {
+  type Data = {
+    count(): number;
+    getItemLayout(i: number): { width?: number; height?: number } | null | undefined;
+    getRawDataItem(i: number): unknown;
+  };
+  const model = (
+    c as unknown as { getModel?(): { getSeriesByIndex(i: number): { getData(): Data } | null } }
+  ).getModel?.();
+  const data = model?.getSeriesByIndex(0)?.getData();
+  if (!data) return [];
+  const out: { item: unknown; width: number; height: number }[] = [];
+  for (let i = 0; i < data.count(); i++) {
+    const l = data.getItemLayout(i);
+    if (l && Number.isFinite(l.width) && Number.isFinite(l.height))
+      out.push({ item: data.getRawDataItem(i), width: l.width!, height: l.height! });
+  }
+  return out;
+}
+
 /** Replaces the options of an existing chart without recreating it or animating. */
 export function updateChart(c: Chart, option: ChartOption): void {
   c.setOption({ ...withBase(option), animation: false }, true);

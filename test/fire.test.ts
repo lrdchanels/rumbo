@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { day } from '../src/lib/dates';
 import {
   accumulate,
+  allowanceOf,
   atGoal,
   bucketMoves,
   compareSizes,
@@ -17,6 +18,7 @@ import {
   historyStarts,
   holdingsDrawdown,
   type Lot,
+  later,
   lotsOf,
   lowGainSplit,
   netFor,
@@ -218,6 +220,21 @@ describe('FIRE: refilling the buckets', () => {
     });
   });
 
+  it('bucket 2 over its target pays bucket 1 from the excess before bucket 3 is touched', () => {
+    // Bucket 2 holds 40 over its target: it gives 30 to bucket 1 and still is 10 over.
+    expect(refillAmounts(30, -40, 100, false)).toEqual({
+      fromBonds: 30,
+      cashFromEquity: 0,
+      bondsFromEquity: 0,
+    });
+    // 20 over: the excess covers 20 of the 30 and bucket 3 replaces only the other 10.
+    expect(refillAmounts(30, -20, 100, false)).toEqual({
+      fromBonds: 30,
+      cashFromEquity: 0,
+      bondsFromEquity: 10,
+    });
+  });
+
   it('in a deep drawdown bucket 3 only covers what bucket 2 cannot give bucket 1', () => {
     expect(refillAmounts(30, 10, 100, true)).toEqual({
       fromBonds: 30,
@@ -307,13 +324,14 @@ describe('FIRE: audit (independent checks)', () => {
       'bondReturn',
       'wealthExempt',
       'wealthRate',
+      'allowance',
+      'birthYear',
     ] as const)
       expect(planChanged(a, { ...a, [k]: a[k] + 1 })).toBe(true);
     expect(planChanged(a, { ...a, taxBrackets: [{ upTo: null, rate: 20 }] })).toBe(true);
     expect(planChanged(a, { ...a, buckets: { X: 2 } })).toBe(true);
     // Showing, not planning: no restart. Bucket 3 written or not is the same.
     for (const k of [
-      'birthYear',
       'cashYears',
       'bondYears',
       'drawdownLimit',
@@ -324,6 +342,27 @@ describe('FIRE: audit (independent checks)', () => {
       expect(planChanged(a, { ...a, [k]: a[k] + 1 })).toBe(false);
     expect(planChanged(a, { ...a, compareYears: [3], buckets: { X: 1 } })).toBe(false);
     expect(planChanged(a, { ...a, taxBrackets: a.taxBrackets.map((b) => ({ ...b })) })).toBe(false);
+  });
+
+  it('the personal allowance is taxed at zero, and rises at 65 and 75 (art. 56.2, 57 and 63.2 LIRPF)', () => {
+    // 20 000 € of gain: 1140 + 0.21 × 14 000 = 4080 on the scale, minus 19 % of 5550 = 1054.50.
+    expect(savingsTax(20_000, B, 5550)).toBeCloseTo(4080 - 1054.5, 6);
+    // A gain below the allowance pays nothing; a loss nothing either.
+    expect(savingsTax(4000, B, 5550)).toBe(0);
+    expect(savingsTax(-10, B, 5550)).toBe(0);
+    // An allowance over the first bracket: 1140 + 21 % of 700.
+    expect(savingsTax(20_000, B, 6700)).toBeCloseTo(4080 - (1140 + 147), 6);
+    const p = paramsOf({ ...fireDefaults(), net: 1500, birthYear: 1990 }, undefined, day('2025-06-01'));
+    expect(p.age).toBe(35);
+    expect(allowanceOf(p)).toBe(5550);
+    expect(allowanceOf(later(p, 30))).toBe(6700);
+    expect(allowanceOf(later(p, 40))).toBe(8100);
+    // At the goal the allowance, fixed in euros, is worth less in today's euros; the age moves on.
+    const g = atGoal(p, 120);
+    expect(g.age).toBe(45);
+    expect(g.allowance[0]).toBeCloseTo(5550 / 1.02 ** 10, 6);
+    // Unknown age: the allowance under 65 all along.
+    expect(allowanceOf(later(paramsOf(fireDefaults()), 50))).toBe(5550);
   });
 
   it('a gross withdrawal computed by hand: 19 % on the first 6000 € of gain, 21 % after', () => {
@@ -382,8 +421,9 @@ describe('FIRE: audit (independent checks)', () => {
     expect(recommendedSize([row(4, 0, 3e6, 18_000), row(6, 0, 1e6, 20_000)])).toBe(6);
     // Then fewer frozen years.
     expect(recommendedSize([row(4, 0, 3e6, 20_000, 2), row(6, 0, 1e6, 20_000, 0.5)])).toBe(6);
-    // Less than 1 € a month is a tie.
-    expect(recommendedSize([row(4, 0, 3e6, 20_000), row(6, 0, 1e6, 20_005)])).toBe(4);
+    // Less than 1 % apart is a tie: more capital in the worst period decides.
+    expect(recommendedSize([row(4, 0, 3e6, 20_000), row(6, 0, 1e6, 20_150)])).toBe(4);
+    expect(recommendedSize([row(4, 0, 3e6, 20_000), row(6, 0, 1e6, 20_250)])).toBe(6);
     // The baseline is never recommended.
     expect(recommendedSize([row(4, 1, 1e6), row(6, 0, 9e6, 30_000, 0, true)])).toBe(4);
   });
@@ -623,6 +663,48 @@ describe('FIRE: withdrawal phase', () => {
   });
 });
 
+describe('FIRE: the engine against published results', () => {
+  it('a 50/50 portfolio over 30 years, no tax: safe rate near 4 %, the 1966 retiree the worst', () => {
+    // Bengen (1994) found 4.15 % with intermediate bonds since 1926; the Shiller record since 1871
+    // with 10-year bonds gives somewhat less (Early Retirement Now, SWR series: about 3.6–3.8 %).
+    const C = 1_000_000;
+    const lots = [lot(C, C)];
+    const last = HISTORY.from + HISTORY.equity.length - 30;
+    const failing = (rate: number) => {
+      const p = {
+        ...paramsOf({
+          ...fireDefaults(),
+          net: (rate * C) / 12,
+          rate: rate * 100,
+          ceiling: 100,
+          equityHaircut: 0,
+          allowance: 0,
+          taxBrackets: [{ upTo: null, rate: 0 }],
+        }),
+        horizon: 30,
+      };
+      const out: number[] = [];
+      for (let y = HISTORY.from; y <= last; y++)
+        if (
+          withdrawalPhase(lots, p, historicalPath(p, y, 30), { cash: 0, bonds: 0.5 / rate, fixed: true })
+            .depleted !== null
+        )
+          out.push(y);
+      return out;
+    };
+    let lo = 0.02;
+    let hi = 0.08;
+    for (let i = 0; i < 25; i++) {
+      const mid = (lo + hi) / 2;
+      if (failing(mid).length) hi = mid;
+      else lo = mid;
+    }
+    expect(lo).toBeGreaterThan(0.035);
+    expect(lo).toBeLessThan(0.042);
+    expect(failing(hi)).toEqual([1966]);
+  });
+});
+
 describe('FIRE: the plan measures bucket 3', () => {
   it('funds in buckets 1 and 2 do not count in the plan weights', () => {
     const classes = planClasses([
@@ -638,5 +720,107 @@ describe('FIRE: the plan measures bucket 3', () => {
     expect(withCash.map((c) => c.name)).toEqual(['World', 'EM']);
     expect(withCash[0]!.weight).toBeCloseTo(0.8);
     expect(weightsByClass(pos, classes).some((c) => c.name === OUTSIDE_PLAN)).toBe(true);
+  });
+
+  it('a class wholly in bucket 2 leaves the plan and the others share its weight', () => {
+    const classes = planClasses([
+      { group: '', name: 'World', kind: 'plan', target: 60, asset: 'fund', isins: ['W'], currency: null },
+      { group: '', name: 'EM', kind: 'plan', target: 20, asset: 'fund', isins: ['E'], currency: null },
+      { group: '', name: 'Bonds', kind: 'plan', target: 20, asset: 'fund', isins: ['B'], currency: null },
+    ]);
+    const pos = [
+      { isin: 'W', value: 750 },
+      { isin: 'E', value: 250 },
+      { isin: 'B', value: 400 },
+    ];
+    const rows = weightsByClass(pos, classes, undefined, new Set(['B']));
+    expect(rows.map((c) => c.name)).toEqual(['World', 'EM']);
+    expect(rows[0]!.target).toBeCloseTo(0.75);
+    expect(rows[1]!.target).toBeCloseTo(0.25);
+    expect(rows.every((c) => !c.outOfBand && Math.abs(c.toTarget) < 1e-9)).toBe(true);
+    // A class with only some of its funds out keeps its target.
+    const half = weightsByClass(
+      [...pos, { isin: 'B2', value: 100 }],
+      planClasses([
+        {
+          group: '',
+          name: 'World',
+          kind: 'plan',
+          target: 80,
+          asset: 'fund',
+          isins: ['W', 'E'],
+          currency: null,
+        },
+        {
+          group: '',
+          name: 'Bonds',
+          kind: 'plan',
+          target: 20,
+          asset: 'fund',
+          isins: ['B', 'B2'],
+          currency: null,
+        },
+      ]),
+      undefined,
+      new Set(['B']),
+    );
+    expect(half.map((c) => c.target)).toEqual([0.8, 0.2]);
+    // A fund of the class that was sold (no position) does not keep it in the plan.
+    const sold = weightsByClass(
+      pos,
+      planClasses([
+        {
+          group: '',
+          name: 'World',
+          kind: 'plan',
+          target: 80,
+          asset: 'fund',
+          isins: ['W', 'E'],
+          currency: null,
+        },
+        {
+          group: '',
+          name: 'Bonds',
+          kind: 'plan',
+          target: 20,
+          asset: 'fund',
+          isins: ['B', 'OLD'],
+          currency: null,
+        },
+      ]),
+      undefined,
+      new Set(['B']),
+    );
+    expect(sold.map((c) => [c.name, c.target])).toEqual([['World', 1]]);
+    // A fund of the class still to be bought in bucket 3 keeps it: the plan goes on buying that one.
+    const toBuy = weightsByClass(
+      pos,
+      planClasses([
+        {
+          group: '',
+          name: 'World',
+          kind: 'plan',
+          target: 80,
+          asset: 'fund',
+          isins: ['W', 'E'],
+          currency: null,
+        },
+        {
+          group: '',
+          name: 'Bonds',
+          kind: 'plan',
+          target: 20,
+          asset: 'fund',
+          isins: ['NEW', 'B'],
+          currency: null,
+        },
+      ]),
+      undefined,
+      new Set(['B']),
+    );
+    expect(toBuy.map((c) => [c.name, c.target, c.value])).toEqual([
+      ['World', 0.8, 1000],
+      ['Bonds', 0.2, 0],
+    ]);
   });
 });
