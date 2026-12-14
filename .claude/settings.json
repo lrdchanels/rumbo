@@ -27,6 +27,6 @@
       "Bash(git log:*)",
       "Bash(git show:*)"
     ],
-    "deny": ["Read(./**/*.key)", "Bash(git push:*)"]
+    "deny": ["Read(./**/*.key)"]
   }
 }
