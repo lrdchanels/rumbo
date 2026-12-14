@@ -781,11 +781,14 @@ export const en: Messages = {
   'fire.cfg.nominal.hint': 'A year, for the projection.',
   'fire.cfg.sim': 'Historical simulation',
   'fire.cfg.horizon': 'Withdrawal horizon',
-  'fire.cfg.horizon.hint': 'At most, until age 100.',
+  'fire.cfg.horizon.hint':
+    'Years of withdrawal simulated from the goal; with your birth year, until age 100 at most.',
   'fire.cfg.equityHaircut': 'Equity haircut',
-  'fire.cfg.equityHaircut.hint': 'The US beat the world.',
+  'fire.cfg.equityHaircut.hint':
+    'Points a year taken from the historical US equity returns, which beat the rest of the world.',
   'fire.cfg.compareYears': 'Years to compare',
-  'fire.cfg.compareYears.hint': 'Separated by commas.',
+  'fire.cfg.compareYears.hint':
+    'Total years of buckets 1 and 2 compared in the size table, separated by commas.',
   'fire.cfg.tax': 'Taxes',
   'fire.cfg.tax.hint':
     'Savings scale: by default, the Spanish state scale in force since 2025. Change it if you pay tax in the Basque Country or Navarre, or when the law changes. Wealth tax: enter the average rate of your region’s scale over what exceeds the exemption. As withdrawals only realise gains held over a year, the joint limit with income tax cuts it to 20 %, and that is what is applied.',

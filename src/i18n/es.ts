@@ -787,11 +787,14 @@ export const es = {
   'fire.cfg.nominal.hint': 'Anual, para la proyección.',
   'fire.cfg.sim': 'Simulación histórica',
   'fire.cfg.horizon': 'Horizonte de retirada',
-  'fire.cfg.horizon.hint': 'Como mucho, hasta los 100 años.',
+  'fire.cfg.horizon.hint':
+    'Años de retirada que se simulan desde que llegas; con tu año de nacimiento, hasta los 100 como mucho.',
   'fire.cfg.equityHaircut': 'Recorte de la bolsa',
-  'fire.cfg.equityHaircut.hint': 'EE. UU. batió al mundo.',
+  'fire.cfg.equityHaircut.hint':
+    'Puntos al año que se restan a la bolsa histórica de EE. UU., que rindió más que el resto del mundo.',
   'fire.cfg.compareYears': 'Años a comparar',
-  'fire.cfg.compareYears.hint': 'Separados por comas.',
+  'fire.cfg.compareYears.hint':
+    'Años totales de los cubos 1 y 2 que se comparan en la tabla de tamaños, separados por comas.',
   'fire.cfg.tax': 'Impuestos',
   'fire.cfg.tax.hint':
     'Escala del ahorro: por defecto, la estatal vigente desde 2025. Cámbiala si tributas en el País Vasco o en Navarra, o si cambia la ley. Patrimonio: pon el tipo medio de la escala de tu comunidad sobre lo que supera la exención. Como al retirar solo realizas ganancias de más de un año, el límite conjunto con el IRPF lo reduce al 20 %, y eso es lo que se aplica.',
