@@ -1,4 +1,4 @@
-// The app's persisted state: `config` (preferences, funds, plan), the `movements` imported from the
+// The app's persisted state: `config` (preferences, funds, plan, FIRE goal), the `movements` imported from the
 // statements, the `tradePrices` taken from them and the `priceCache` of downloaded quotes; plus
 // backup and restore, and the sample portfolio (in memory only).
 //
@@ -9,6 +9,7 @@
 
 import { APP } from '../app.config';
 import { LOCALES, type LocalePreference } from '../i18n';
+import { type Bracket, type FireConfig, fireDefaults } from '../lib/fire';
 import type { TradePrice } from '../lib/import';
 import type { Movement } from '../lib/movements';
 import { ORDERS, type Orders, type PlanClassConfig } from '../lib/plan';
@@ -50,6 +51,8 @@ export interface Config {
   orders: Orders;
   /** What to compare the portfolio with (a Yahoo ticker). Empty ticker: no benchmark. */
   benchmark: { ticker: string; name: string };
+  /** FIRE goal and the three buckets. */
+  fire: FireConfig;
 }
 
 /** Funds common at MyInvestor with their Yahoo ticker: a starting point edited in Settings. */
@@ -68,6 +71,27 @@ export const KNOWN_FUNDS: readonly FundConfig[] = [
 
 export const DEFAULT_BENCHMARK = { ticker: '0P00000WLG.F', name: 'Vanguard Global Stock Index' };
 
+const validBrackets = (l: Bracket[]) =>
+  Array.isArray(l) &&
+  l.every((b, i) => isNum(b?.rate) && (b.upTo === null ? i === l.length - 1 : isNum(b.upTo)));
+
+const validFire = (f: FireConfig) => {
+  const { taxBrackets, buckets, start, compareYears, ...numbers } = f;
+  return (
+    Object.values(numbers).every(isNum) &&
+    validBrackets(taxBrackets) &&
+    Array.isArray(compareYears) &&
+    compareYears.every(isNum) &&
+    typeof buckets === 'object' &&
+    buckets !== null &&
+    Object.values(buckets).every((b) => [0, 1, 2, 3].includes(b)) &&
+    (start === null ||
+      (Number.isInteger(start?.day) &&
+        isNum(start.capital) &&
+        (start.fireMonth === null || isNum(start.fireMonth))))
+  );
+};
+
 const validRule = (r: PlanClassConfig['currency']) =>
   r === null ||
   (typeof r === 'object' &&
@@ -84,6 +108,7 @@ export const configDefaults = (): Config => ({
   plan: [],
   orders: { ...ORDERS },
   benchmark: { ...DEFAULT_BENCHMARK },
+  fire: fireDefaults(),
 });
 
 export const config = new Doc<Config>({
@@ -92,7 +117,7 @@ export const config = new Doc<Config>({
   defaults: configDefaults,
   migrations: { 1: configFromV1 },
   // Restored backups and hand-edited files must hold values the settings UI could produce.
-  validate: ({ preferences: p, funds, plan, orders, benchmark }) =>
+  validate: ({ preferences: p, funds, plan, orders, benchmark, fire }) =>
     THEMES.includes(p.theme) &&
     (p.locale === 'system' || LOCALES.includes(p.locale)) &&
     isBool(p.private) &&
@@ -114,7 +139,8 @@ export const config = new Doc<Config>({
     ) &&
     Object.values(orders).every(isNum) &&
     isStr(benchmark?.ticker) &&
-    isStr(benchmark.name),
+    isStr(benchmark.name) &&
+    validFire(fire),
 });
 
 /* ---------- movements and trade prices ---------- */

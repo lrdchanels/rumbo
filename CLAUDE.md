@@ -64,8 +64,9 @@ src/
     crash.ts         global error screen
   lib/               pure, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC) and
                      the calculations: movements, fifo, series, irr, plan, tax, import, prices,
-                     synthetic (made-up quotes for the sample portfolio and the browser)
-  views/             summary, plan, evolution, funds, movements, tax, settings
+                     fire (FIRE goal and three buckets), synthetic (made-up quotes for the sample
+                     portfolio and the browser)
+  views/             summary, plan, fire, evolution, funds, movements, tax, settings
   styles/            tokens.css (palette, light/dark), base.css (shell), components.css, rumbo.css
 src-tauri/src/
   main.rs            desktop entry: calls rumbo_lib::run()
@@ -143,6 +144,14 @@ a unit test checks they match).
 - Tax (`lib/tax.ts`): Spanish IRPF, FIFO per ISIN; transfers carry cost and date (Inversis records
   one incoming leg per source lot, paired in `pairTransfers`); anti-abuse rule 2 months (listed)
   or 1 year (funds). Orientative only.
+- FIRE (`lib/fire.ts`, `config.fire`): three buckets, 1 cash, 2 bonds, 3 equity (by default every
+  fund is in 3; 0 = outside). Buckets 1 and 2 are sized in years of gross withdrawal, not in % of
+  capital, and are left out of the plan weights (`weightsByClass(…, exclude)`), so the plan measures
+  bucket 3. Withdrawal tax uses the FIFO lots of `taxReport().open` (cost inherited through
+  transfers) and the configurable savings scale; accumulation is monthly and nominal, shown in
+  today's euros. The withdrawal phase is yearly: bucket 3 refills 2 only outside a deep drawdown
+  unless the defensive years fall under the floor; the salary stays real while it fits in the
+  maximum rate and never falls in euros. Stress sequences are stylised models, not data.
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
 - Prices (`lib/prices.ts`): configured ticker → ISIN as ticker → Yahoo search → your trade prices

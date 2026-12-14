@@ -220,12 +220,14 @@ textarea:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
 }
+/* Fields line up by their top, so labels and inputs share a line and a hint hangs below its input
+   (never wider than it) instead of pushing it up. */
 .fields {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 14px;
   margin-bottom: 20px;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 .fields.column {
   flex-direction: column;
@@ -243,6 +245,8 @@ textarea:focus {
 }
 .field small {
   color: var(--text-3);
+  width: 0;
+  min-width: 100%;
 }
 
 /* Checkboxes inside .toggle (and rows) look like a switch. */
