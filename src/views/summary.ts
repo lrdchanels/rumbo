@@ -8,7 +8,7 @@ import { contribution, periodReturns } from '../lib/series';
 import type { Model } from '../model';
 import { type ChartOption, chart, colors, itemRects, mix, underWhite, valueAxis } from '../ui/charts';
 import { section, segmented } from '../ui/components';
-import { fundName, money0, moneyCompact, moneySigned, percentSigned } from '../ui/format';
+import { fundName, money0, moneyCompact, moneySigned, percent, percentSigned } from '../ui/format';
 import { el, esc, html } from '../ui/html';
 import type { View } from './types';
 
@@ -65,16 +65,21 @@ function fitLabel(name: string, w: number, h: number): { fit: Fit; cut: boolean 
   const inner = w - PAD;
   if (inner < 30 || h < LINE + 4) return { fit: 'none', cut: true };
   const oneLine = textWidth(name, 12.5) <= inner;
-  if (oneLine && h >= 3 * LINE + 8) return { fit: 'full', cut: false };
+  // ECharts leaves a few pixels above the first line: the margins below are measured on the map.
+  if (oneLine && h >= 3 * LINE + 14) return { fit: 'full', cut: false };
   // Broken at spaces only: a word wider than the line would break letter by letter, unreadable.
   const wrapped = wrapLines(name, inner, 12.5);
-  if (!oneLine && !wrapped.cut && h >= (wrapped.lines + 2) * LINE + 8) return { fit: 'tall', cut: false };
-  if (h >= 3 * LINE + 8) return { fit: 'full', cut: !oneLine };
-  if (h >= 2 * LINE + 6) return { fit: 'two', cut: !oneLine };
+  if (!oneLine && !wrapped.cut && h >= (wrapped.lines + 2) * LINE + 14) return { fit: 'tall', cut: false };
+  if (h >= 3 * LINE + 14) return { fit: 'full', cut: !oneLine };
+  if (h >= 2 * LINE + 12) return { fit: 'two', cut: !oneLine };
   return { fit: 'one', cut: textWidth(name, 11) > inner };
 }
 
-type Leaf = { name: string; value: number; data: { ret: number } };
+/** Smallest part of the map a fund is drawn with, so that it always has room for its label; the
+ *  figures shown are still the real ones. */
+const MIN_SHARE = 0.05;
+
+type Leaf = { name: string; value: number; data: { ret: number; real: number } };
 const labelFor = (fit: Fit, width?: number) => {
   const box = width === undefined ? {} : { width: Math.max(width - PAD, 1) };
   if (fit === 'none') return { show: false };
@@ -84,7 +89,13 @@ const labelFor = (fit: Fit, width?: number) => {
       ...box,
       fontSize: 11,
       lineHeight: 14,
-      formatter: (p: Leaf) => `{n|${p.name}}  ${percentSigned(p.data.ret, 1)}`,
+      // Name, euros and return when the line has room for them; else name and return.
+      formatter: (p: Leaf) => {
+        const all = `${p.name}  ${money0(p.data.real)} · ${percentSigned(p.data.ret, 1)}`;
+        return width !== undefined && textWidth(all, 11) <= width - PAD
+          ? `{n|${p.name}}  ${money0(p.data.real)} · ${percentSigned(p.data.ret, 1)}`
+          : `{n|${p.name}}  ${percentSigned(p.data.ret, 1)}`;
+      },
       rich: { n: { fontWeight: 600, fontSize: 11 } },
     };
   return {
@@ -94,8 +105,8 @@ const labelFor = (fit: Fit, width?: number) => {
     ...(fit === 'tall' ? { overflow: 'break', lineOverflow: 'truncate' } : {}),
     formatter: (p: Leaf) =>
       fit !== 'two'
-        ? `{n|${p.name}}\n${money0(p.value)}\n${percentSigned(p.data.ret)}`
-        : `{n|${p.name}}\n${money0(p.value)} · ${percentSigned(p.data.ret, 1)}`,
+        ? `{n|${p.name}}\n${money0(p.data.real)}\n${percentSigned(p.data.ret)}`
+        : `{n|${p.name}}\n${money0(p.data.real)} · ${percentSigned(p.data.ret, 1)}`,
   };
 };
 
@@ -136,11 +147,14 @@ export const summary: View = {
     if (best) reading += t('summary.reading.best', { fund: name(best[0]), amount: moneySigned(best[1]) });
     if (worst) reading += t('summary.reading.worst', { fund: name(worst[0]), amount: moneySigned(worst[1]) });
 
+    // Funds drawn larger than they weigh (MIN_SHARE), said under the map.
+    const posTotal = m.pos.reduce((s, p) => s + Math.max(p.value, 0), 0);
+    const enlarged = m.pos.some((p) => p.value < MIN_SHARE * posTotal);
     root.append(
       el(html`
         <section class="block">
           ${section(t('summary.map.title'), t('summary.map.sub'), segmented('period', periods, period))}
-          ${m.pos.length ? html`<div class="chart g-map"></div><p class="note map-hidden" hidden></p>` : html`<p class="note">${t('summary.noPositions')}</p>`}
+          ${m.pos.length ? html`<div class="chart g-map"></div><p class="note map-hidden" hidden></p>${enlarged ? html`<p class="note">${t('summary.map.enlarged', { share: percent(MIN_SHARE, 0) })}</p>` : ''}` : html`<p class="note">${t('summary.noPositions')}</p>`}
         </section>`),
       el(html`
         <section class="block">
@@ -179,13 +193,15 @@ export const summary: View = {
       }
       // Each fund's label is fitted to its rectangle once the map is laid out (and again on resize).
       const fits = new Map<string, { fit: Fit; width: number; cut: boolean }>();
+      const drawn = (v: number) => Math.max(v, MIN_SHARE * posTotal);
       const data = () =>
         [...groups].map(([g, ps]) => {
           const value = ps.reduce((s, p) => s + p.value, 0);
           const r = ps.reduce((s, p) => s + (ret.get(p.isin) ?? 0) * p.value, 0) / value;
           return {
             name: g,
-            value,
+            value: ps.reduce((s, p) => s + drawn(p.value), 0),
+            real: value,
             ret: r,
             children: ps.map((p) => {
               const colour = underWhite(returnColour(ret.get(p.isin), cap, c));
@@ -193,7 +209,8 @@ export const summary: View = {
               return {
                 isin: p.isin,
                 name: fundName(p.name),
-                value: p.value,
+                value: drawn(p.value),
+                real: p.value,
                 ret: ret.get(p.isin),
                 itemStyle: { color: colour },
                 label: { color: '#fff', ...labelFor(f?.fit ?? 'full', f?.width) },
@@ -206,8 +223,8 @@ export const summary: View = {
         root.querySelector<HTMLElement>('.g-map')!,
         {
           tooltip: {
-            formatter: (p: { name: string; value: number; data: { ret: number } }) =>
-              `<div class="tt"><div class="tt-head">${esc(p.name)}</div>${esc(money0(p.value))}, ${esc(percentSigned(p.data.ret))}</div>`,
+            formatter: (p: { name: string; data: { ret: number; real: number } }) =>
+              `<div class="tt"><div class="tt-head">${esc(p.name)}</div>${esc(money0(p.data.real))}, ${esc(percentSigned(p.data.ret))}</div>`,
           },
           series: [
             {

@@ -263,6 +263,8 @@ export const en: Messages = {
   'summary.waterfall.title': 'What moved your portfolio',
   'summary.portfolio': 'Portfolio',
   'summary.map.hidden': 'Too small to read on the map: {funds}.',
+  'summary.map.enlarged':
+    'Funds under {share} are drawn somewhat larger so they can be read; their figures are the real ones.',
   'summary.closedFunds': 'Closed funds',
   'summary.rest': 'Rest ({count})',
   'summary.start': 'At the start',

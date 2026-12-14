@@ -268,6 +268,8 @@ export const es = {
   'summary.waterfall.title': 'Qué ha movido tu cartera',
   'summary.portfolio': 'Cartera',
   'summary.map.hidden': 'No caben enteros en el mapa: {funds}.',
+  'summary.map.enlarged':
+    'Los fondos de menos del {share} se dibujan algo mayores para que se puedan leer; sus cifras son las reales.',
   'summary.closedFunds': 'Fondos cerrados',
   'summary.rest': 'Resto ({count})',
   'summary.start': 'Al inicio',
