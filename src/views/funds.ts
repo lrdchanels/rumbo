@@ -65,7 +65,13 @@ export const funds: View = {
             fmt: (v) => fundName(v as string),
             sortBy: (r) => fundName(r.name),
           },
-          { key: 'units', title: t('col.unitsShort'), num: true, fmt: (v) => units(v as number) },
+          {
+            key: 'units',
+            title: t('col.unitsShort'),
+            num: true,
+            minor: true,
+            fmt: (v) => units(v as number),
+          },
           { key: 'nav', title: t('col.nav'), num: true, fmt: (v) => price(v as number, 4) },
           {
             key: 'navDay',
@@ -129,12 +135,14 @@ export const funds: View = {
               key: 'days',
               title: t('col.days'),
               num: true,
+              minor: true,
               fmt: (v) => (v === null ? '—' : number(v as number, 0)),
             },
             {
               key: 'lastSell',
               title: t('funds.col.lastSale'),
               num: true,
+              minor: true,
               fmt: (v) => date(v as number),
               csv: (v) => date(v as number),
             },
@@ -296,7 +304,7 @@ function sheet(root: HTMLElement, m: Model, ctx: ViewContext, open: string[], cl
           csv: (v) => date(v as number),
         },
         { key: 'kind', title: t('col.operation') },
-        { key: 'units', title: t('col.unitsShort'), num: true, fmt: (v) => units(v as number) },
+        { key: 'units', title: t('col.unitsShort'), num: true, minor: true, fmt: (v) => units(v as number) },
         { key: 'price', title: t('col.price'), num: true, fmt: (v) => price(v as number, 4) },
         {
           key: 'amount',
