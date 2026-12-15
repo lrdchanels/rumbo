@@ -4,6 +4,8 @@ import { defineConfig } from 'vitest/config';
 const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
+  // the web demo on GitHub Pages lives under /rumbo/ (.github/workflows/pages.yml)
+  base: process.env.PAGES_BASE || '/',
   clearScreen: false,
   server: {
     port: 1420,

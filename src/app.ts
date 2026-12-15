@@ -74,12 +74,15 @@ function errorText(e: unknown): string {
 
 /* ---------- shell ---------- */
 
+// public/icon.svg under the build's base path (/ in the app, /rumbo/ in the web demo)
+const ICON = `${import.meta.env.BASE_URL}icon.svg`;
+
 function shell() {
   document.body.replaceChildren(
     el(html`
       <div class="app">
         <aside class="sidebar">
-          <div class="brand"><img src="/icon.svg" alt=""><span>${APP.name}</span></div>
+          <div class="brand"><img src="${ICON}" alt=""><span>${APP.name}</span></div>
           <nav class="nav" aria-label="${t('nav.sections')}">
             ${VIEWS.filter((v) => v.nav === 'main').map((v) => html`<a href="#${v.id}" data-route="${v.id}" aria-label="${t(v.title)}" title="${t(v.title)}">${icon(v.icon)}<span>${t(v.title)}</span></a>`)}
           </nav>
@@ -347,7 +350,7 @@ function welcome(root: HTMLElement) {
   root.append(
     el(html`
       <section class="welcome">
-        <img class="welcome-icon" src="/icon.svg" alt="">
+        <img class="welcome-icon" src="${ICON}" alt="">
         <h1>${t('welcome.title')}</h1>
         <p class="lede">${t('welcome.lede')}</p>
         <ol class="steps">

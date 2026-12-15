@@ -14,6 +14,7 @@ pagarás a Hacienda y cuándo podrás vivir de ella. Funciona con el extracto de
 > lee el extracto que tú descargas.
 
 **Windows · Mac · Linux · Android** — [descargar la última versión](https://github.com/lrdchanels/rumbo/releases/latest)
+· [probarla en el navegador](https://lrdchanels.github.io/rumbo/) con la cartera de ejemplo
 
 | | |
 |---|---|
