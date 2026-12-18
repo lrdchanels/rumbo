@@ -1,7 +1,7 @@
 {
   "name": "rumbo",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Tu cartera de fondos, clara: rentabilidad, plan de aportación y fiscalidad. Compatible con los extractos de MyInvestor.",
   "type": "module",
   "engines": {
