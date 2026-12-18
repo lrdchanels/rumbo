@@ -1,8 +1,11 @@
-// Movements: net contribution per month and every operation, filterable by fund.
+// Movements: this year's savings against the monthly contribution set for FIRE, net contribution per
+// month and every operation, filterable by fund.
 
-import { t } from '../i18n';
+import { list, t } from '../i18n';
 import { dayOfMonth } from '../lib/dates';
 import type { Movement } from '../lib/movements';
+import { savingsPace } from '../lib/series';
+import { store } from '../store';
 import { axisTooltip, chart, colors, MS_DAY, timeAxis, valueAxis } from '../ui/charts';
 import { section } from '../ui/components';
 import { date, fundName, money, money0, moneyCompact, moneySigned, monthLong, units } from '../ui/format';
@@ -11,6 +14,35 @@ import { table } from '../ui/table';
 import type { View } from './types';
 
 const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+
+/** This year's savings: a bar towards the yearly target (the expected point marked) and earlier years. */
+function paceBlock(p: ReturnType<typeof savingsPace>): HTMLElement {
+  const gap = p.contributed - p.expected;
+  const scale = Math.max(p.target, p.contributed, 1);
+  const pct = (v: number) => (Math.min(Math.max(v, 0), scale) / scale) * 100;
+  const reading = !p.target
+    ? html`${t('mov.pace.noTarget')} <a class="link" href="#settings/fire">${t('mov.pace.setTarget')}</a>`
+    : t(gap >= 0 ? 'mov.pace.ahead' : 'mov.pace.behind', {
+        amount: money0(Math.abs(gap)),
+        target: money0(p.target),
+      });
+  const earlier = p.previous
+    .slice(0, 3)
+    .map((y) => t('mov.pace.year', { year: y.year, amount: money0(y.total) }));
+  return el(html`
+    <section class="block pace">
+      ${section(t('mov.pace.title', { year: p.year }), t('mov.pace.sub', { amount: money0(p.contributed) }))}
+      ${
+        p.target
+          ? html`<div class="pace-track w-track" role="img" aria-label="${t('mov.pace.aria', { amount: money0(p.contributed), target: money0(p.target) })}">
+              <i class="w-fill${gap < 0 ? ' behind' : ''}" style="width:${pct(p.contributed)}%"></i>
+              <i class="w-target" style="left:${pct(p.expected)}%"></i>
+            </div>`
+          : ''
+      }
+      <p class="note">${reading}${earlier.length ? ` ${t('mov.pace.earlier', { years: list(earlier) })}` : ''}</p>
+    </section>`);
+}
 
 export const movements: View = {
   id: 'movements',
@@ -25,6 +57,7 @@ export const movements: View = {
       ? t('mov.average', { all: money0(mean(closed)), last: money0(mean(closed.slice(-12))) })
       : '';
     root.append(
+      paceBlock(savingsPace(m.monthlyContributions, m.today, store.config.value.fire.contribution)),
       el(html`
         <section class="block">
           ${section(t('mov.monthly.title'), `${t('mov.monthly.sub')}${avgText}`)}

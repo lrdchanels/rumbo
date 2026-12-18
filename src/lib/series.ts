@@ -351,3 +351,32 @@ export function monthlyTable(monthly: Monthly, perYear: Yearly): MonthlyTableRow
   });
   return [...rows.values()].sort((a, b) => b.year - a.year);
 }
+
+export interface SavingsPace {
+  year: number;
+  /** Contributed so far this year (net of withdrawals, without transfers). */
+  contributed: number;
+  /** What the monthly target adds up to by the end of this month, and over the whole year. */
+  expected: number;
+  target: number;
+  /** Contributed in each earlier year, most recent first. */
+  previous: { year: number; total: number }[];
+}
+
+/** This year's contributions against a monthly target (0 = none) and the earlier years. */
+export function savingsPace(monthly: Monthly, today: Day, monthlyTarget: number): SavingsPace {
+  const year = yearOf(today);
+  const byYear = sumByYear(monthly);
+  const total = (y: number) => byYear.v[byYear.years.indexOf(y)] ?? 0;
+  const monthsSoFar = (monthKey(today) % 12) + 1;
+  return {
+    year,
+    contributed: total(year),
+    expected: monthlyTarget * monthsSoFar,
+    target: monthlyTarget * 12,
+    previous: byYear.years
+      .filter((y) => y < year)
+      .reverse()
+      .map((y) => ({ year: y, total: total(y) })),
+  };
+}

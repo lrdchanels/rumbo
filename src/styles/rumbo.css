@@ -406,6 +406,13 @@ a.btn {
   color: var(--text-3);
   white-space: nowrap;
 }
+/* Savings pace in Movements: a bar towards the yearly target, the expected point marked. */
+.pace-track {
+  margin: 12px 0 8px;
+}
+.pace-track .w-fill.behind {
+  background: var(--down);
+}
 /* Sectors in the summary: name, bar (scaled to the largest), share and euros. */
 .sector-list {
   display: grid;

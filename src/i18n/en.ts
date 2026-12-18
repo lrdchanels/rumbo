@@ -487,6 +487,15 @@ export const en: Messages = {
   'funds.tooltip.op': '{amount}, {units} units at {price}',
   'funds.ops.csv': 'operations-{isin}.csv',
 
+  'mov.pace.title': 'Your savings in {year}',
+  'mov.pace.sub': 'You have contributed {amount} this year, transfers aside.',
+  'mov.pace.ahead': 'You are {amount} ahead of your monthly contribution (target for the year: {target}).',
+  'mov.pace.behind': 'You are {amount} behind your monthly contribution (target for the year: {target}).',
+  'mov.pace.noTarget': 'Set how much you want to contribute each month to see if you keep the pace.',
+  'mov.pace.setTarget': 'Settings › FIRE',
+  'mov.pace.earlier': 'Earlier years: {years}.',
+  'mov.pace.year': '{year}, {amount}',
+  'mov.pace.aria': '{amount} of {target}',
   'mov.monthly.title': 'Net contribution per month',
   'mov.monthly.sub':
     'What comes in minus what goes out. Transfers between funds do not count: they are not new money.',

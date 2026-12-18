@@ -489,6 +489,15 @@ export const es = {
   'funds.tooltip.op': '{amount}, {units} part. a {price}',
   'funds.ops.csv': 'operaciones-{isin}.csv',
 
+  'mov.pace.title': 'Tu ahorro en {year}',
+  'mov.pace.sub': 'Llevas {amount} aportados este año, sin contar traspasos.',
+  'mov.pace.ahead': 'Vas {amount} por delante de tu aportación mensual (objetivo del año: {target}).',
+  'mov.pace.behind': 'Vas {amount} por detrás de tu aportación mensual (objetivo del año: {target}).',
+  'mov.pace.noTarget': 'Pon cuánto quieres aportar al mes para ver si vas al ritmo.',
+  'mov.pace.setTarget': 'Ajustes › FIRE',
+  'mov.pace.earlier': 'Años anteriores: {years}.',
+  'mov.pace.year': '{year}, {amount}',
+  'mov.pace.aria': '{amount} de {target}',
   'mov.monthly.title': 'Aportación neta por mes',
   'mov.monthly.sub':
     'Lo que entra menos lo que sale. Los traspasos entre fondos no cuentan: no es dinero nuevo.',

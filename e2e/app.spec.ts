@@ -69,6 +69,13 @@ test('the sample portfolio paints every view without errors and is never saved',
     await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
     await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
   }
+  // What the views add from Yahoo's fund profiles (made up here) and this year's savings.
+  await nav.getByRole('link', { name: 'Resumen' }).click();
+  await expect(page.getByRole('heading', { name: 'En qué sectores está tu dinero' })).toBeVisible();
+  await nav.getByRole('link', { name: 'Fondos' }).click();
+  await expect(page.getByText(/Gastos de los fondos \(TER medio\)/)).toBeVisible();
+  await nav.getByRole('link', { name: 'Movimientos' }).click();
+  await expect(page.getByRole('heading', { name: /Tu ahorro en \d{4}/ })).toBeVisible();
 
   // Private mode hides money in the header.
   await page.getByRole('button', { name: 'Ocultar importes' }).click();
