@@ -192,18 +192,18 @@ export async function annualPdf(
     203,
   );
 
-  /* ---------- today: cost and sectors (current year only) ---------- */
-  if (current) {
+  /* ---------- today: cost and sectors (current year, when Yahoo publishes them) ---------- */
+  if (current && (r.cost.yearly > 0 || r.sectors.sectors.length)) {
     heading(t('report.today'), M, 240);
     const cost = r.cost.yearly
       ? t('report.today.cost', { ter: percent(r.cost.ter, 2), yearly: money0(r.cost.yearly) })
-      : t('report.today.noCost');
+      : '';
     const sectors = r.sectors.sectors
       .slice(0, 4)
       .map((s) => t('report.today.sector', { sector: t(`sector.${s.sector}`), pct: percent(s.share, 0) }));
-    const body = [cost, sectors.length ? t('report.today.sectors', { sectors: list(sectors) }) : ''].join(
-      ' ',
-    );
+    const body = [cost, sectors.length ? t('report.today.sectors', { sectors: list(sectors) }) : '']
+      .filter(Boolean)
+      .join(' ');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9);
     doc.setTextColor(c.text);

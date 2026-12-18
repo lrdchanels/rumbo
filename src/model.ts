@@ -138,11 +138,11 @@ export async function loadPrices({
         }).catch(() => null)
       : null,
   ]);
-  const profiles = await loadProfiles(r.resolved, cache, store.demo ? demoProfile : platform.quotes.profile, {
-    today: now,
-    force,
-    cacheOnly,
-  });
+  // The browser build has no Yahoo: no profiles there (the sample portfolio has made-up ones).
+  const profileSource = store.demo ? demoProfile : platform.syntheticQuotes ? null : platform.quotes.profile;
+  const profiles = profileSource
+    ? await loadProfiles(r.resolved, cache, profileSource, { today: now, force, cacheOnly })
+    : new Map<string, FundProfile>();
   if (!cacheOnly) await store.saveCache();
   return {
     ...r,

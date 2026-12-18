@@ -59,9 +59,10 @@ export const funds: View = {
     const missing = cost.missing.length
       ? t('funds.cost.missing', { funds: t('count.funds', { count: cost.missing.length }) })
       : '';
-    const costLine = m.pos.length
-      ? html`<p class="note cost-line">${known ? `${t('funds.cost', { ter: percent(cost.ter, 2), yearly: money0(cost.yearly) })} ` : ''}${missing}</p>`
-      : '';
+    const costLine =
+      m.pos.length && m.profiles.size
+        ? html`<p class="note cost-line">${known ? `${t('funds.cost', { ter: percent(cost.ter, 2), yearly: money0(cost.yearly) })} ` : ''}${missing}</p>`
+        : '';
     const posBox = el(
       html`<section class="block">${section(t('funds.open.title'), t('funds.open.sub'))}${costLine}</section>`,
     );

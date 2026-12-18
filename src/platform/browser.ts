@@ -6,7 +6,7 @@ import { APP } from '../app.config';
 import { t } from '../i18n';
 import { today } from '../lib/dates';
 import { HISTORY_URL } from '../lib/history';
-import { syntheticProfile, syntheticSeries } from '../lib/synthetic';
+import { syntheticSeries } from '../lib/synthetic';
 import type { Platform } from './types';
 
 const prefix = `${APP.id}:`;
@@ -83,8 +83,10 @@ export const browser: Platform = {
     async search() {
       return [];
     },
-    async profile(ticker) {
-      return syntheticProfile(ticker);
+    // No Yahoo here: a made-up TER for a real fund would read as a fact (the sample portfolio has
+    // its own made-up profiles, in model.ts).
+    async profile() {
+      return null;
     },
   },
   async fetchHistory() {

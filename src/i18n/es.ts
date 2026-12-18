@@ -520,7 +520,6 @@ export const es = {
   'report.today': 'Hoy',
   'report.today.cost':
     'Los gastos de tus fondos (TER medio) son {ter}: unos {yearly} al año con el valor de hoy.',
-  'report.today.noCost': 'Yahoo no publica los gastos (TER) de tus fondos.',
   'report.today.sectors': 'Sectores principales: {sectors}.',
   'report.today.sector': '{sector} {pct}',
   'report.footer':

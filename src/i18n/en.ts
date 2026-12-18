@@ -517,7 +517,6 @@ export const en: Messages = {
   'report.tax.estimate': 'Estimated savings income tax',
   'report.today': 'Today',
   'report.today.cost': "Your funds charge {ter} (average TER): about {yearly} a year at today's value.",
-  'report.today.noCost': 'Yahoo does not publish the charges (TER) of your funds.',
   'report.today.sectors': 'Main sectors: {sectors}.',
   'report.today.sector': '{sector} {pct}',
   'report.footer':

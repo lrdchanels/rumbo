@@ -1,6 +1,6 @@
-// Made-up but stable quote series and fund profiles, for the sample portfolio and for the browser
-// build (which has no Yahoo). The quotes are a seeded random walk that always starts on the same day,
-// so a piece requested from another date matches what is already cached.
+// Made-up but stable quote series, for the sample portfolio and for the browser build (which has no
+// Yahoo), and fund profiles for the sample portfolio only. The quotes are a seeded random walk that
+// always starts on the same day, so a piece requested from another date matches what is cached.
 
 import type { Day } from './dates';
 import type { Quote } from './prices';

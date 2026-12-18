@@ -96,6 +96,8 @@ test('imports a statement, adds only what is new and keeps it after a reload', a
   await expect(page.getByText('Valor de tu cartera')).toBeVisible();
   // In the browser the quotes are made up: a real portfolio must say so.
   await expect(page.getByText('las cotizaciones son inventadas')).toBeVisible();
+  // …and nothing is made up about its funds: no TER and no sectors without Yahoo.
+  await expect(page.getByRole('heading', { name: 'En qué sectores está tu dinero' })).toHaveCount(0);
 
   await importStatement(page);
   await expect(page.getByText('El extracto no trae nada nuevo')).toBeVisible();

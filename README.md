@@ -66,8 +66,8 @@ datos inventados, sin tocar nada tuyo.
 **Cabecera.** Valor de la cartera y el resultado de la última sesión (sin contar lo que hayas
 aportado ese día), aportado neto, ganancia total (realizada y latente), rentabilidad del año y
 TIR, con la diferencia frente al benchmark. Debajo, la fecha de los precios, la caída máxima y si
-el plan está en banda. Si hace más de un mes de tu última operación importada, te recuerda que
-importes el extracto.
+el plan está en banda. Si aportas cada mes y hace más de 35 días de tu última operación importada,
+te recuerda que importes el extracto.
 
 **Resumen.** El mapa de la cartera: cada rectángulo es un fondo, agrupado según tu plan; el tamaño
 es lo que pesa y el color, cómo le ha ido en el periodo (1 mes, el año, 1 año o desde la compra).
