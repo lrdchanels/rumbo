@@ -708,9 +708,11 @@ export const en: Messages = {
   'fire.hist.end.worst': 'Median; in the worst period, {amount}',
   'fire.hist.expenses':
     'With this rule the salary rises and falls with the portfolio: in the worst period it fell to {amount} a month, against the {net} of your goal. Your fixed expenses should fit in that figure; if they do not, lower the withdrawal rate.',
+  'fire.hist.expenses.never':
+    'With this rule the salary rises and falls with the portfolio, but in no period did it fall below your goal.',
   'fire.hist.from': 'Starting in {year}',
-  'fire.hist.tax': 'On average, income tax takes {amount} a year.',
-  'fire.hist.taxWealth': 'On average, income tax and wealth tax take {amount} a year.',
+  'fire.hist.tax': 'On average, income tax takes {rate} of what you withdraw.',
+  'fire.hist.taxWealth': 'On average, income tax and wealth tax take {rate} of what you withdraw.',
   'fire.data': 'Shiller’s data from {from} to {to}.',
   'fire.data.fetch': 'Look for new data',
   'fire.data.updated': 'Data updated: it now runs to {year}.',

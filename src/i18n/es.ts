@@ -712,9 +712,12 @@ export const es = {
   'fire.hist.end.worst': 'Mediana; en el peor periodo, {amount}',
   'fire.hist.expenses':
     'Con esta regla el sueldo sube y baja con la cartera: en el peor periodo bajó a {amount} al mes, frente a los {net} de tu objetivo. Tus gastos fijos deberían caber en esa cifra; si no, baja el porcentaje de retirada.',
+  'fire.hist.expenses.never':
+    'Con esta regla el sueldo sube y baja con la cartera, pero en ningún periodo bajó de tu objetivo.',
   'fire.hist.from': 'Empezando en {year}',
-  'fire.hist.tax': 'De media, el IRPF se lleva {amount} al año.',
-  'fire.hist.taxWealth': 'De media, el IRPF y el Impuesto sobre el Patrimonio se llevan {amount} al año.',
+  'fire.hist.tax': 'De media, el IRPF se lleva un {rate} de lo que retiras.',
+  'fire.hist.taxWealth':
+    'De media, el IRPF y el Impuesto sobre el Patrimonio se llevan un {rate} de lo que retiras.',
   'fire.data': 'Datos de Shiller de {from} a {to}.',
   'fire.data.fetch': 'Buscar datos nuevos',
   'fire.data.updated': 'Datos actualizados: ahora llegan hasta {year}.',

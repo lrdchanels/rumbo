@@ -450,7 +450,16 @@ describe('FIRE: withdrawal phase', () => {
     expect(mins[h.minYear - HISTORY.from]).toBe(h.minSalary);
     expect(h.medianSalary).toBe(sorted[Math.floor((sorted.length - 1) / 2)]);
     expect(mins[h.medianYear - HISTORY.from]).toBe(h.medianSalary);
-    expect(h.worstEnd).toBeLessThanOrEqual(h.medianEnd);
+    // The worst period is the one the chart draws: its capital at the end, too.
+    expect(h.worstEnd).toBe(withdrawalPhase(lots, p, historicalPath(p, h.minYear, 30)).wealthAt(30));
+  });
+
+  it('gives the share of the withdrawals taken by taxes', () => {
+    const p = params({ horizon: 10, ret: 0, inflation: 0 });
+    expect(withdrawalPhase(lots, untaxed(p)).taxRate).toBe(0);
+    const flat = { ...p, brackets: [{ upTo: null, rate: 20 }], allowance: [0, 0, 0] as const };
+    expect(withdrawalPhase([lot(0, 1_000_000)], flat).taxRate).toBeCloseTo(0.2, 9);
+    expect(history([lot(0, 1_000_000)], flat).taxRate).toBeCloseTo(0.2, 9);
   });
 
   it('at 2 % in equities the worst period of the record still pays most of the salary', () => {

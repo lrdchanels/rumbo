@@ -475,8 +475,12 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ${fig(t('fire.hist.below'), number(h.below, 1), t('fire.hist.below.note', { years: ps.horizon }))}
         ${fig(t('fire.hist.end', { years: ps.horizon }), money0(h.medianEnd), t('fire.hist.end.worst', { amount: money0(h.worstEnd) }))}
       </div>
-      <p class="fire-line fire-expenses">${t('fire.hist.expenses', { amount: money0(h.minSalary / 12), net: money0(cfg.net) })}</p>
-      <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { amount: money0(h.meanTax) })}</p>
+      <p class="fire-line fire-expenses">${
+        h.minSalary >= ps.net - 0.5
+          ? t('fire.hist.expenses.never')
+          : t('fire.hist.expenses', { amount: money0(h.minSalary / 12), net: money0(cfg.net) })
+      }</p>
+      <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { rate: percent(h.taxRate, 1) })}</p>
     </section>`);
   box.append(dataLine(ps.history, ctx));
 

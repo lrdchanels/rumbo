@@ -543,7 +543,8 @@ export interface Withdrawal {
   below: number;
   /** Capital in euros of the start after `y` years (the last one when beyond). */
   wealthAt(y: number): number;
-  meanTax: number;
+  /** Taxes over everything withdrawn. */
+  taxRate: number;
 }
 
 /**
@@ -573,12 +574,13 @@ export function withdrawalPhase(
     level *= 1 + path.inflation[y]!;
   }
   wealth.push(worth(queue) / level);
+  const gross = years.reduce((s, y) => s + y.salary + y.tax, 0);
   return {
     years,
     minSalary: Math.min(...years.map((y) => y.salary)),
     below: years.filter((y) => y.salary < p.net - 0.5).length,
     wealthAt: (y) => wealth[Math.min(Math.max(y, 0), wealth.length - 1)] ?? 0,
-    meanTax: years.length ? years.reduce((s, y) => s + y.tax, 0) / years.length : 0,
+    taxRate: gross > 0 ? years.reduce((s, y) => s + y.tax, 0) / gross : 0,
   };
 }
 
@@ -593,10 +595,11 @@ export interface HistoryResult {
   medianYear: number;
   /** Mean years per period with the salary below the goal's. */
   below: number;
-  /** Real capital at the horizon: median over the periods, and the lowest. */
+  /** Real capital at the horizon: median over the periods, and that of the worst one. */
   medianEnd: number;
   worstEnd: number;
-  meanTax: number;
+  /** Mean share of the withdrawals taken by taxes. */
+  taxRate: number;
 }
 
 const middle = <T>(xs: readonly T[]) => xs[Math.floor((xs.length - 1) / 2)]!;
@@ -618,7 +621,7 @@ export function history(lots: readonly Lot[], p: Params): HistoryResult {
     medianYear: middle(bySalary).year,
     below: mean((w) => w.below),
     medianEnd: middle(ends),
-    worstEnd: ends[0]!,
-    meanTax: mean((w) => w.meanTax),
+    worstEnd: bySalary[0]!.end,
+    taxRate: mean((w) => w.taxRate),
   };
 }
