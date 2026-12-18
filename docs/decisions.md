@@ -90,3 +90,12 @@ can never run out. The price is twofold, and the view says it plainly:
 A fixed salary indexed to inflation (the classic safe withdrawal rate) was left out on purpose: it
 keeps the salary but can run out, and choosing between the two rules was one more decision than the
 tab should ask for.
+
+## FIRE: the simulation sells the oldest lots, this year's sale chooses
+
+Hacienda applies FIFO per fund, and a person chooses which fund to redeem. The simulation keeps one
+rule, the oldest lots of all the funds: simple, and a little pessimistic, since a smarter choice
+only lowers the tax. The "Retirada de este año" block is where the choice is made: what is above
+its target leaves first (so the withdrawal also rebalances, without transfers), fixed and tactical
+classes give their proportional share, and inside a class the fund with the least gain per euro
+goes first. It shows how much that saves against the simulation's rule.

@@ -522,6 +522,26 @@ describe('FIRE: this year sale and fixed expenses', () => {
     expect(s.rows.reduce((a, r) => a + r.amount, 0)).toBeCloseTo(s.gross, 6);
   });
 
+  it('a fixed or tactical class gives its share; the plan classes split the rest', () => {
+    const lots = new Map([
+      ['EQ', [lot(1, 50_000, 60_000)]],
+      ['BOND', [lot(1, 20_000, 20_000)]],
+      ['GOLD', [lot(1, 10_000, 20_000)]],
+    ]);
+    const classes = [
+      { name: 'Equity', value: 60_000, target: 0.5, isins: ['EQ'] },
+      { name: 'Bonds', value: 20_000, target: 0.5, isins: ['BOND'] },
+      { name: 'Gold', value: 20_000, target: null, isins: ['GOLD'] },
+    ];
+    const s = yearlySale(classes, lots, 2000, 100_000, T);
+    const by = (g: string) => s.rows.filter((r) => r.group === g).reduce((a, r) => a + r.amount, 0);
+    expect(by('Gold')).toBeCloseTo(400, 6);
+    // Equity is above its target among the plan classes: it pays the whole 1,600.
+    expect(by('Equity')).toBeCloseTo(1600, 6);
+    expect(by('Bonds')).toBeCloseTo(0, 6);
+    expect(s.gross).toBeCloseTo(2000, 6);
+  });
+
   it('the goal for a fixed floor pays it in the worst period, and a higher floor needs more', () => {
     const p = { ...params({ net: 2000, contribution: 2000, ret: 7, horizon: 40 }), history: HISTORY };
     const lots = [lot(day('2020-01-01'), 50_000, 100_000)];

@@ -166,8 +166,10 @@ a unit test checks they match).
   and the view says that fixed expenses must fit in the worst one; with `fixed` set, `goalForFloor`
   finds the goal whose worst period still pays them. The simulation takes the oldest lots of all the
   funds; this year's sale (`yearlySale`) chooses, since FIFO runs per fund: `splitWithdrawal`
-  (lib/plan) sells what is above its target first, and inside a class the fund with least gain. `test/fire.test.ts` checks the engine against the closed form
-  (no tax: each salary is `rate` of a capital that loses `rate` and earns the year's return).
+  (lib/plan) sells what is above its target first, fixed and tactical classes give their share, and
+  inside a class the fund with least gain goes first. `test/fire.test.ts` checks the engine against
+  the closed form (no tax: each salary is `rate` of a capital that loses `rate` and earns the year's
+  return).
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
 - Prices (`lib/prices.ts`): configured ticker → ISIN as ticker → Yahoo search → your trade prices

@@ -768,7 +768,7 @@ export const es = {
   'fire.sale.saving':
     'Eligiendo el fondo pagas {amount} menos que vendiendo las participaciones más antiguas.',
   'fire.sale.note':
-    'Participaciones al último precio. Las clases fijas y tácticas no se venden: decides tú. Son reembolsos, no traspasos: tributan.',
+    'Participaciones al último precio. Las clases fijas y tácticas dan su parte, como el resto, sin rebalancear. Son reembolsos, no traspasos: tributan.',
   'fire.age': '{age} años',
   'fire.yearN': 'Año {n}',
   'fire.cfg.see': 'Ver resultados',

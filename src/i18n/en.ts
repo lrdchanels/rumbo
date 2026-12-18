@@ -761,7 +761,7 @@ export const en: Messages = {
   'fire.sale.total': 'You withdraw {gross} a year and pay {tax} in taxes: {net} a month is left.',
   'fire.sale.saving': 'Choosing the fund you pay {amount} less than selling the oldest units.',
   'fire.sale.note':
-    'Units at the last price. Fixed and tactical classes are not sold: that is your call. These are redemptions, not transfers: they are taxed.',
+    'Units at the last price. Fixed and tactical classes give their share, like the rest, without rebalancing. These are redemptions, not transfers: they are taxed.',
   'fire.age': 'Age {age}',
   'fire.yearN': 'Year {n}',
   'fire.cfg.see': 'See results',

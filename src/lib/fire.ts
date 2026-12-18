@@ -682,17 +682,27 @@ export interface YearlySale {
  * This year's withdrawal of `amount`: split among the classes by `splitWithdrawal` (what is above its
  * target first, so selling rebalances) and, inside a class, taken first from the funds whose FIFO
  * lots carry the least gain per euro. FIFO runs per fund, so choosing the fund is choosing the tax.
+ * A class with no target (fixed and tactical ones) gives its proportional share, without rebalancing.
  * `lots` are the lots of every fund in the FIRE capital, by ISIN, oldest first; `capital` is what
  * that capital is worth (for the wealth tax).
  */
 export function yearlySale(
-  classes: readonly { name: string; value: number; target: number; isins: readonly string[] }[],
+  classes: readonly { name: string; value: number; target: number | null; isins: readonly string[] }[],
   lots: ReadonlyMap<string, readonly Lot[]>,
   amount: number,
   capital: number,
   t: Tax,
 ): YearlySale {
-  const split = splitWithdrawal(classes, amount);
+  const total = classes.reduce((s, c) => s + c.value, 0);
+  const share = (c: { value: number }) => (total > 0 ? (amount * c.value) / total : 0);
+  // The plan classes split their part among themselves; the others give their share as it is.
+  const inPlan = classes.flatMap((c) => (c.target === null ? [] : [{ value: c.value, target: c.target }]));
+  const planSplit = splitWithdrawal(
+    inPlan,
+    inPlan.reduce((s, c) => s + share(c), 0),
+  );
+  let k = 0;
+  const split = classes.map((c) => (c.target === null ? share(c) : planSplit[k++]!));
   const rows: SaleRow[] = [];
   classes.forEach((c, i) => {
     let left = split[i]!;

@@ -114,7 +114,7 @@ function compute(m: Model, cfg: FireConfig) {
 type Fire = ReturnType<typeof compute>;
 
 /** This year's sale: `rate` of the capital over the plan classes (all the funds as one when there is
- *  no plan), each fund with its own FIFO lots. */
+ *  no plan) and the fixed and tactical ones, each fund with its own FIFO lots. */
 function sellThisYear(
   m: Model,
   pos: Model['pos'],
@@ -134,11 +134,20 @@ function sellThisYear(
     ]),
   );
   const inClass = new Set(m.planClasses.flatMap((c) => c.isins));
+  const worthOf = (isins: readonly string[]) =>
+    sum(pos.filter((x) => isins.includes(x.isin)).map((x) => x.value));
+  // Fixed and tactical classes are apart from the weights: they give their share without a target.
+  const apart = m.planClasses
+    .filter((c) => c.fixed || c.tactical)
+    .map((c) => ({ name: c.name, value: worthOf(c.isins), target: null, isins: c.isins }));
   const classes = m.planClasses.length
-    ? weightsByClass(pos, m.planClasses, store.config.value.orders).map((c) => ({
-        ...c,
-        isins: c.name === OUTSIDE_PLAN ? pos.map((x) => x.isin).filter((i) => !inClass.has(i)) : c.isins,
-      }))
+    ? [
+        ...weightsByClass(pos, m.planClasses, store.config.value.orders).map((c) => ({
+          ...c,
+          isins: c.name === OUTSIDE_PLAN ? pos.map((x) => x.isin).filter((i) => !inClass.has(i)) : c.isins,
+        })),
+        ...apart,
+      ]
     : [{ name: '', value: capital, target: 1, isins: pos.map((x) => x.isin) }];
   return yearlySale(classes, fundLots, p.rate * capital, capital, p);
 }
@@ -183,7 +192,7 @@ export const fire: View = {
     }
     const f = compute(m, cfg);
     root.append(headBlock(m, f));
-    root.append(saleBlock(f));
+    if (f.sale.rows.length) root.append(saleBlock(f));
     root.append(arrivalBlock(m, f, s, ctx));
     robustnessBlock(root, m, f, s, ctx);
   },
@@ -274,7 +283,13 @@ function saleBlock(f: Fire): HTMLElement {
         { key: 'isin', title: t('fire.sale.col.fund'), fmt: (v) => fund(v as string) },
         { key: 'group', title: t('fire.sale.col.class'), fmt: (v) => className(v as string) },
         { key: 'amount', title: t('fire.sale.col.amount'), num: true, fmt: (v) => money0(v as number) },
-        { key: 'units', title: t('fire.sale.col.units'), num: true, fmt: (v) => units(v as number) },
+        {
+          key: 'units',
+          title: t('fire.sale.col.units'),
+          num: true,
+          minor: true,
+          fmt: (v) => units(v as number),
+        },
         { key: 'gain', title: t('fire.sale.col.gain'), num: true, fmt: (v) => money0(v as number) },
       ],
       rows,
