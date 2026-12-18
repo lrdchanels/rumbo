@@ -454,6 +454,18 @@ describe('FIRE: withdrawal phase', () => {
     expect(h.worstEnd).toBe(withdrawalPhase(lots, p, historicalPath(p, h.minYear, 30)).wealthAt(30));
   });
 
+  it('breaks ties between periods by the capital they end with', () => {
+    // Over one year every period pays the same first salary: the worst is the one that ends lowest.
+    const p = params({ horizon: 1 });
+    const h = history(lots, p);
+    const ends = historyStarts(HISTORY).map((y) =>
+      withdrawalPhase(lots, p, historicalPath(p, y, 1)).wealthAt(1),
+    );
+    expect(h.worstEnd).toBe(Math.min(...ends));
+    expect(h.minYear).toBe(HISTORY.from + ends.indexOf(h.worstEnd));
+    expect(h.worstEnd).toBeLessThanOrEqual(h.medianEnd);
+  });
+
   it('gives the share of the withdrawals taken by taxes', () => {
     const p = params({ horizon: 10, ret: 0, inflation: 0 });
     expect(withdrawalPhase(lots, untaxed(p)).taxRate).toBe(0);

@@ -604,13 +604,14 @@ export interface HistoryResult {
 
 const middle = <T>(xs: readonly T[]) => xs[Math.floor((xs.length - 1) / 2)]!;
 
-/** The withdrawal phase started in every year of the record, ranked by its lowest salary. */
+/** The withdrawal phase started in every year of the record, ranked by its lowest salary; periods
+ *  whose salary never fell (they all tie at the first one) by the capital they end with. */
 export function history(lots: readonly Lot[], p: Params): HistoryResult {
   const runs = historyStarts(p.history).map((year) => {
     const w = withdrawalPhase(lots, p, historicalPath(p, year, p.horizon));
     return { year, w, end: w.wealthAt(p.horizon) };
   });
-  const bySalary = [...runs].sort((a, b) => a.w.minSalary - b.w.minSalary);
+  const bySalary = [...runs].sort((a, b) => a.w.minSalary - b.w.minSalary || a.end - b.end);
   const ends = runs.map((r) => r.end).sort((a, b) => a - b);
   const mean = (f: (w: Withdrawal) => number) => runs.reduce((s, r) => s + f(r.w), 0) / runs.length;
   return {

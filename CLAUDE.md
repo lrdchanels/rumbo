@@ -162,8 +162,8 @@ a unit test checks they match).
   no period is padded with a flat mean; equity cut by a configurable haircut): the bundled
   `lib/history-data.ts`, or a newer one downloaded from the FIRE view (store key `historia`) that
   passes `checkHistory`. Tax limits are fixed in euros, so `atGoal` deflates them to the goal.
-  Periods are ranked by their lowest real salary (worst and median), and the view says that fixed
-  expenses must fit in the worst one. `test/fire.test.ts` checks the engine against the closed form
+  Periods are ranked by their lowest real salary (worst and median; ties by the lower end capital),
+  and the view says that fixed expenses must fit in the worst one. `test/fire.test.ts` checks the engine against the closed form
   (no tax: each salary is `rate` of a capital that loses `rate` and earns the year's return).
 - Statements (`lib/import.ts`): the Inversis .xls is an HTML table in ISO-8859-1; repeated header
   names are numbered like pandas; `combine` is a multiset merge, never a plain dedupe.
