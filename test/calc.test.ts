@@ -280,6 +280,9 @@ describe('Series', () => {
     near(r.get('A'), 0.1);
     near(r.get('B'), 0);
     near(periodReturns(p, day('2024-01-01'), ['A']).get('A'), 0.1);
+    // The move of the first day of the period counts, as in the waterfall under the map.
+    near(periodReturns(p, day('2025-01-06'), ['A']).get('A'), 0.1);
+    near(periodReturns(p, day('2025-01-07'), ['A']).get('A'), 0);
   });
 
   it('the contribution adds up to the final value even when a fund is closed', () => {

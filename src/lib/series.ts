@@ -247,9 +247,10 @@ export function monthlyMarketGain(
   return byMonth(change, cal);
 }
 
-/** Change of each ISIN's NAV from `from` (or the first data after it) to the last day. */
+/** Change of each ISIN's NAV from the close before `from` (as `contribution` and `rebase` measure;
+ *  the first data when the calendar starts later) to the last day. */
 export function periodReturns(prices: Prices, from: Day, isins: Iterable<string>): Map<string, number> {
-  const i0 = Math.max(from - prices.d0, 0);
+  const i0 = Math.max(from - 1 - prices.d0, 0);
   const out = new Map<string, number>();
   for (const isin of isins) {
     const p = prices.cols.get(isin);
