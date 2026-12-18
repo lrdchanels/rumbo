@@ -200,6 +200,21 @@ test('backup downloads a JSON file with the operations', async ({ page }) => {
   expect(backup.docs.cache_precios).toBeUndefined();
 });
 
+test('the summary of the year downloads as a PDF', async ({ page }) => {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.goto('/#evolution');
+  const years = page.getByLabel('Año del resumen');
+  await expect(years).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Resumen del año (PDF)' }).click();
+  const file = await download;
+  const year = await years.inputValue();
+  expect(file.suggestedFilename()).toBe(`Rumbo-resumen-${year}.pdf`);
+  const bytes = Buffer.concat(await (await file.createReadStream()).toArray());
+  expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  await expect(page.getByText('Resumen guardado.')).toBeVisible();
+});
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

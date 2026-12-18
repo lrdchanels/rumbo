@@ -66,12 +66,13 @@ datos inventados, sin tocar nada tuyo.
 **Cabecera.** Valor de la cartera y el resultado de la última sesión (sin contar lo que hayas
 aportado ese día), aportado neto, ganancia total (realizada y latente), rentabilidad del año y
 TIR, con la diferencia frente al benchmark. Debajo, la fecha de los precios, la caída máxima y si
-el plan está en banda.
+el plan está en banda. Si hace más de un mes de tu última operación importada, te recuerda que
+importes el extracto.
 
 **Resumen.** El mapa de la cartera: cada rectángulo es un fondo, agrupado según tu plan; el tamaño
 es lo que pesa y el color, cómo le ha ido en el periodo (1 mes, el año, 1 año o desde la compra).
 Debajo, una cascada con qué ha movido el valor en ese periodo: tus aportaciones y lo que ha sumado
-o restado cada fondo.
+o restado cada fondo, y en qué sectores está la parte en acciones (según Yahoo Finance).
 
 **Plan.** Qué comprar este mes. Reparte la aportación entre las clases que están por debajo de su
 objetivo, en proporción a lo que les falta, sin vender nada. Las órdenes salen en euros enteros;
@@ -85,14 +86,20 @@ descartan y su parte va a las demás. Después, los pesos frente al objetivo, el
 
 **Evolución.** Valor frente a lo aportado, la cartera frente al benchmark con tus mismas
 aportaciones, la rentabilidad por mes y por año (en % o en €), la **bola de nieve** (cuándo la
-cartera empieza a ganar al mes más de lo que tú aportas) y la caída desde máximos.
+cartera empieza a ganar al mes más de lo que tú aportas) y la caída desde máximos. Desde aquí
+descargas el **resumen del año en PDF**: una página con el valor, lo aportado y ganado, la
+rentabilidad frente al índice, mes a mes, los fondos que más han sumado y restado, tu ahorro y lo
+realizado ante Hacienda.
 
 <p align="center"><img src="docs/screenshots/evolucion.png" alt="Evolución: valor frente a lo aportado y la cartera frente al índice" width="820"></p>
 
 **Fondos.** La ficha de cada fondo, abierto o cerrado: tus compras y ventas sobre su precio, tu
-precio medio, su TIR y sus operaciones. Debajo, las posiciones abiertas y la ganancia realizada.
+precio medio, su TIR y sus operaciones. Debajo, las posiciones abiertas con lo que cuestan (el
+TER de cada fondo, que publica Yahoo, y cuántos euros al año te supone) y la ganancia realizada.
 
-**Movimientos.** Tu aportación neta mes a mes y todas las operaciones, filtrables por fondo.
+**Movimientos.** Cuánto llevas aportado este año frente a la aportación mensual que te has
+marcado (en Ajustes › FIRE), tu aportación neta mes a mes y todas las operaciones, filtrables por
+fondo.
 
 **Fiscal.** Ganancias y pérdidas patrimoniales de cada año, como las calcula Hacienda: FIFO por
 fondo, y los **traspasos no tributan** (las participaciones nuevas conservan el coste y la fecha

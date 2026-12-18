@@ -158,7 +158,9 @@ pub fn parse_search(json: &Value) -> Vec<Symbol> {
 
 /// A number of quoteSummary, which comes as `{ "raw": 0.0018, "fmt": "0.18%" }`.
 fn raw(v: Option<&Value>) -> Option<f64> {
-    v.and_then(|x| x.get("raw")).and_then(Value::as_f64).filter(|x| x.is_finite())
+    v.and_then(|x| x.get("raw"))
+        .and_then(Value::as_f64)
+        .filter(|x| x.is_finite())
 }
 
 /// /v10/finance/quoteSummary response (modules fundProfile, topHoldings, defaultKeyStatistics) →
@@ -293,7 +295,11 @@ pub async fn yahoo_search(state: tauri::State<'_, Yahoo>, q: String) -> Result<V
 /// TER and sectors of a fund or ETF.
 #[tauri::command]
 pub async fn yahoo_profile(state: tauri::State<'_, Yahoo>, ticker: String) -> Result<Option<Profile>> {
-    Ok(state.get(&profile_url(&ticker)).await?.as_ref().and_then(parse_profile))
+    Ok(state
+        .get(&profile_url(&ticker))
+        .await?
+        .as_ref()
+        .and_then(parse_profile))
 }
 
 #[cfg(test)]
@@ -345,7 +351,10 @@ mod tests {
         }]}});
         let p = parse_profile(&j).unwrap();
         assert_eq!(p.ter, Some(0.0018));
-        assert_eq!(p.sectors, vec![("technology".into(), 0.32), ("healthcare".into(), 0.09)]);
+        assert_eq!(
+            p.sectors,
+            vec![("technology".into(), 0.32), ("healthcare".into(), 0.09)]
+        );
         // The TER of an ETF can come in the key statistics; an absurd one is ignored.
         let etf = json!({"quoteSummary": {"result": [{"defaultKeyStatistics": {"annualReportExpenseRatio": {"raw": 0.0012}}}]}});
         assert_eq!(parse_profile(&etf).unwrap().ter, Some(0.0012));

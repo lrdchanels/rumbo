@@ -5,8 +5,11 @@ import { unpackFiles } from '../lib/pack';
 import type { Platform } from './types';
 
 const core = () => import('@tauri-apps/api/core');
-const invoke = async <T>(cmd: string, args?: Record<string, unknown>): Promise<T> =>
-  (await core()).invoke<T>(cmd, args);
+const invoke = async <T>(
+  cmd: string,
+  args?: Record<string, unknown> | Uint8Array,
+  options?: { headers: Record<string, string> },
+): Promise<T> => (await core()).invoke<T>(cmd, args, options);
 
 let shortcut: string | null = null;
 
@@ -45,7 +48,15 @@ export const native: Platform = {
     return invoke<string | null>('open_text', { filter });
   },
   saveAs({ fileName, contents, filter }) {
-    return invoke<string | null>('save_as', { fileName, contents, filter });
+    if (typeof contents === 'string') return invoke<string | null>('save_as', { fileName, contents, filter });
+    // Bytes go as the raw body (save_bytes in files.rs); name and filter in headers.
+    return invoke<string | null>('save_bytes', contents, {
+      headers: {
+        'x-file-name': encodeURIComponent(fileName),
+        'x-filter-name': encodeURIComponent(filter.name),
+        'x-filter-ext': filter.extensions.join(','),
+      },
+    });
   },
 
   async confirm(message, { title, okLabel, cancelLabel, danger = false } = {}) {

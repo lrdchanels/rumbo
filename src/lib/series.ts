@@ -267,13 +267,13 @@ export interface Contribution {
 }
 
 /**
- * What moved the portfolio value from `from` to the last day, with
- * startValue + contributed + Σ byFund = final value.
+ * What moved the portfolio value from `from` to `to` (default: the last day), with
+ * startValue + contributed + Σ byFund = value on `to`.
  */
-export function contribution(mov: readonly Movement[], prices: Prices, from: Day): Contribution {
+export function contribution(mov: readonly Movement[], prices: Prices, from: Day, to?: Day): Contribution {
   const gain = gainByFund(mov, prices);
   const base = from - 1 - prices.d0; // last day before `from`
-  const last = prices.n - 1;
+  const last = to === undefined ? prices.n - 1 : Math.min(Math.max(to - prices.d0, 0), prices.n - 1);
   const flows = flowSeries(mov, prices);
   let startValue = 0;
   let contributed = 0;
@@ -284,7 +284,7 @@ export function contribution(mov: readonly Movement[], prices: Prices, from: Day
     for (let i = ib + 1; i <= last; i++) contributed += flows[i]!;
     for (const [isin, g] of gain) byFund.set(isin, g[last]! - g[ib]!);
   } else {
-    for (const f of flows) contributed += f;
+    for (let i = 0; i <= last; i++) contributed += flows[i]!;
     for (const [isin, g] of gain) byFund.set(isin, g[last]!);
   }
   return { startValue, contributed, byFund };

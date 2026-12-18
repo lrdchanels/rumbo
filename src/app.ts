@@ -20,6 +20,7 @@ import {
   nameOf,
 } from './model';
 import { platform, type Update } from './platform';
+import { saveAnnualReport } from './report';
 import { type Config, InvalidBackupError, NewerVersionError, store, THEMES } from './store';
 import { animateCharts, clearCharts } from './ui/charts';
 import { chip, icon, installSegmentedKeys } from './ui/components';
@@ -639,6 +640,7 @@ function registerBuiltInCommands() {
   registerCommand({ id: 'inversis.open', run: () => platform.openUrl(INVERSIS_URL) });
   registerCommand({ id: 'settings.open', keys: 'mod+,', run: () => go('#settings') });
   registerCommand({ id: 'backup.export', keys: 'mod+s', run: exportBackup });
+  registerCommand({ id: 'report.annual', run: () => saveAnnualReport(app.model, yearOf(today())) });
   registerCommand({ id: 'backup.restore', run: restoreBackup });
   registerCommand({ id: 'data.reset', run: resetAll });
   registerCommand({ id: 'folder.data', run: () => platform.openDataFolder() });
@@ -681,6 +683,7 @@ async function buildMenu() {
           item('statements.import', t('menu.import'), 'mod+o'),
           item('prices.refresh', t('menu.refresh')),
           { separator: true },
+          item('report.annual', t('menu.annualReport')),
           item('backup.export', t('menu.backupExport'), 'mod+s'),
           item('backup.restore', t('menu.backupRestore')),
           { separator: true },

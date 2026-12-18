@@ -83,8 +83,12 @@ export interface Platform {
   /* files chosen by the user; dialogs open in Rust, so the webview never handles paths */
   pickFiles(opts: { title?: string; filters: FileFilter[]; multiple?: boolean }): Promise<PickedFile[]>;
   openText(filter: FileFilter): Promise<string | null>;
-  /** Asks where to save and writes the text. Returns the path, or null if cancelled. */
-  saveAs(opts: { fileName: string; contents: string; filter: FileFilter }): Promise<string | null>;
+  /** Asks where to save and writes the text or bytes. Returns the path, or null if cancelled. */
+  saveAs(opts: {
+    fileName: string;
+    contents: string | Uint8Array<ArrayBuffer>;
+    filter: FileFilter;
+  }): Promise<string | null>;
 
   /* system */
   confirm(message: string, opts?: ConfirmOptions): Promise<boolean>;
