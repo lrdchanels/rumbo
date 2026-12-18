@@ -69,29 +69,24 @@ Storage writes take a lock and `fsync` before the rename, so concurrent saves of
 never race on its temporary file and a power cut leaves the old or the new version.
 
 
-## FIRE defaults, tested on resampled history
+## FIRE: a yearly share of the portfolio instead of buckets
 
-The strategy defaults (rate 3 %, ceiling 3 %, 1 + 5 years in buckets 1 and 2, drawdown limit
-15 %) were checked in December 2026 against two tests, over 24 scenarios (rate 3–3.75 %, 40 and 60
-years, equity haircut 0, 1.5 and 3 points, Spanish tax, half of the capital gain):
+Until December 2026 the FIRE tab ran a three-bucket strategy (cash, bonds, equity) with refills, a
+drawdown limit, a ceiling rate, a withdrawal cap and a comparison of bucket sizes. Replaying it on
+Shiller's record showed that what keeps the money from running out is the withdrawal rate, not the
+buckets: a fixed mix rebalanced yearly did about as well, and at 2 % a portfolio of 100 % equity
+never ran out in any of the 155 start years, even with the equity haircut.
 
-- Every start year of Shiller's record (what the app shows). With 155 overlapping periods, a few
-  bad decades decide the result, so it is noisy: drawdown limits from 0 to 15 % swap places from
-  one size to the next.
-- A stationary block bootstrap of the same record (mean block 10 years, 800 paths per scenario,
-  the same paths for every setting).
+So the tab now has one rule a person can follow without a spreadsheet: each year, withdraw a share
+of what the portfolio is worth (2 % by default). The salary follows the portfolio and the capital
+can never run out. The price is twofold, and the view says it plainly:
 
-What held in both: a drawdown limit of 0–15 % is equivalent (failures 6.2–6.7 %), 20 % and more is
-worse, and always refilling bucket 2 from bucket 3 is clearly worse (7.8 %). One year of cash is as
-good as half a year; two years cost growth. More defensive years run out less and leave less
-capital: a preference, so the app compares sizes instead of fixing one. A lower ceiling runs out
-less (ceiling = rate: 4.5 %, +0.5: 6.2 %, +1: 8.1 %) at the cost of more frozen years: the default
-ceiling is the rate itself, since running out is the outcome to avoid above all. Even so no setting
-reaches zero (rate 3 %, 60 years: 1.4–1.8 % of the resampled paths), because the salary never falls
-in euros: only a withdrawal capped at a share of the capital left can never run out. So the
-default adds that cap (`maxRate`, 4.5 %): the salary is cut in euros in the years it would take
-more. With any cap from 3.5 to 8 % no period runs out, in the record or in 48,000 resampled paths;
-4.5 % keeps the lowest salaries (1st and 5th percentile) as high as any other cap while cutting
-the salary in fewer years (1.3 per period on average) than 3.5–4 %. The fixed mix rebalanced every year runs out slightly less
-than the buckets (0.1–1 point) and the buckets leave more median capital and sell equity in
-drawdowns about seven times less: that is the baseline row the FIRE view shows.
+- More capital: at 2 % the goal is 50 times the gross salary, against about 33 at 3 %.
+- A salary that falls in bad periods. For 2,000 € a month (half the capital gain, 60 years, the
+  1.5-point haircut) the lowest salary of the worst period (from 1966) is about 840 € a month in
+  today's euros, and the salary is below the goal about 7 years per period on average; the
+  typical period's lowest is about 1,630 €. Fixed expenses must fit in the worst figure.
+
+A fixed salary indexed to inflation (the classic safe withdrawal rate) was left out on purpose: it
+keeps the salary but can run out, and choosing between the two rules was one more decision than the
+tab should ask for.

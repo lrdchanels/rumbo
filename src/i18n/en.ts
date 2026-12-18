@@ -325,11 +325,6 @@ export const en: Messages = {
     one: '{classes} is fixed: you choose the fund and it is not rebalanced.',
     other: '{classes} are fixed: you choose the fund and they are not rebalanced.',
   },
-  'plan.foot.fire': {
-    one: '{classes} is wholly in FIRE bucket 1 or 2: it leaves the plan and its weight is shared among the other classes by their targets.',
-    other:
-      '{classes} are wholly in FIRE bucket 1 or 2: they leave the plan and their weight is shared among the other classes by their targets.',
-  },
   'plan.foot.waiting': {
     one: '{classes} does not reach the minimum ETF order ({min}) or one whole unit: its share goes to the funds this month and what is missing accumulates.',
     other:
@@ -641,11 +636,11 @@ export const en: Messages = {
   'fire.configure': 'Configure',
   'fire.configure.first': 'Set my goal',
   'fire.intro':
-    'Measure how far you are from living off your portfolio and organise it in three buckets: cash, quality bonds and equity.',
+    'Measures how far you are from living off your portfolio by withdrawing each year a fixed share of what it is worth.',
   'fire.intro.more':
-    'Enter the net salary you want and the withdrawal rate. Rumbo works out the tax with the real gain of your lots (FIFO, with the cost transfers carry), when you would arrive, which transfers would set up the buckets and how your plan would have held up in every historical period since 1871.',
+    'Enter the net salary you want and the share of the portfolio you will withdraw each year (2 % by default). Rumbo works out the taxes from the real gain of your lots (FIFO, with the cost transfers carry), when you would arrive and how that salary would have fared in every historical period since 1871.',
   'fire.sub':
-    '{net} a month net, withdrawing {rate} % a year (up to {ceiling} % in bad years), in today’s euros.',
+    '{net} a month net, withdrawing each year {rate} % of what the portfolio is worth, in today’s euros.',
   'fire.fig.capital': 'Capital for the salary',
   'fire.fig.capital.note': { one: 'In {count} fund', other: 'In {count} funds' },
   'fire.fig.target': 'Target capital',
@@ -687,7 +682,7 @@ export const en: Messages = {
   'fire.coast.never': 'Without contributing more you would not arrive within 50 years.',
   'fire.arrival.now': 'Your capital already pays the salary. Taxes would take {tax} of the first withdrawal.',
   'fire.arrival.never':
-    'With {ret} % a year and your contribution you would not arrive within 50 years. Try contributing more, a lower salary or a slightly higher rate.',
+    'With {ret} % a year and your contribution you would not arrive within 50 years. Try contributing more, a lower salary or a slightly higher withdrawal.',
   'fire.pace.reading':
     'Since {date}, the plan expected you to have {expected} today and you have {capital}: {contributions} from contributing more or less than planned and {market} from the market.',
   'fire.optimistic':
@@ -701,65 +696,23 @@ export const en: Messages = {
   'fire.chart.target': 'Goal',
   'fire.chart.actual': 'Your capital',
   'fire.chart.expected': 'Planned path',
-  'fire.bucket.1': 'Bucket 1: cash',
-  'fire.bucket.2': 'Bucket 2: bonds',
-  'fire.bucket.3': 'Bucket 3: equity',
-  'fire.buckets.title': 'Buckets',
-  'fire.buckets.sub':
-    'Buckets 1 and 2 are measured in years of gross withdrawal: today, {gross} a year. Goal: {years} years between both. Until the goal, contributions go to bucket 3.',
-  'fire.buckets.today': 'Today',
-  'fire.buckets.atGoal': 'At the goal',
-  'fire.col.bucket': 'Bucket',
-  'fire.col.today': 'Today',
-  'fire.col.years': 'Years',
-  'fire.col.atGoal': 'At the goal',
-  'fire.col.from': 'From',
-  'fire.col.to': 'To',
-  'fire.col.gain': 'Gain carried',
-  'fire.col.kind': 'Kind',
-  'fire.moves.title': 'Transfers to set up or refill the buckets',
-  'fire.moves.sub': 'Bucket 1 lacks {cash} and bucket 2, {bonds}.',
-  'fire.moves.fromBonds':
-    'Bucket 1 is refilled from bucket 2, starting with the fund with the smallest gain, and bucket 3 replaces what leaves bucket 2.',
-  'fire.moves.deep':
-    'Bucket 3 is {drop} below its peak in euros, more than your limit: this year nothing is sold to refill bucket 2. The simulation measures the fall net of inflation, so there it triggers sooner.',
-  'fire.moves.never': 'When the projection reaches the goal, the transfers will show here.',
-  'fire.moves.none': 'Your buckets 1 and 2 already cover the target years.',
-  'fire.moves.future':
-    'Amounts in today’s euros, split by your bucket 3 today: on the day you arrive they will be worked out again with your positions.',
-  'fire.moves.art94':
-    'A transfer between funds is not taxed in Spain (art. 94 LIRPF): the destination inherits the cost and date of the oldest lots, and that gain is taxed when you withdraw.',
-  'fire.moves.etf': 'ETFs cannot be transferred: taking money out of them is a sale, taxed that year.',
-  'fire.moves.noDest': 'There is no fund in bucket 1 or 2 yet: assign one in Settings › FIRE.',
-  'fire.moves.bonds':
-    'For bucket 2, quality bonds of short or medium duration (about 3–5 years), in line with money to be spent in the coming years.',
-  'fire.moves.plan':
-    'It takes first from the classes over their weight, so setting up the buckets also rebalances bucket 3. The split of your contribution stays in',
-  'fire.moves.toChoose': 'fund to choose',
-  'fire.moves.sale': 'Sale (taxed)',
-  'fire.moves.transfer': 'Transfer',
   'fire.robust.title': 'Your plan through history',
   'fire.robust.sub':
-    'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the real US returns (Shiller) and equity cut by {haircut} points a year. Past {to}, the record goes on from {from}, so every period has its good and bad years. In today’s euros.',
-  'fire.robust.etf':
-    'You hold ETFs in bucket 2 or 3. The simulation treats every refill as a tax-free transfer; with an ETF it is a sale taxed that year, so the real outcome will be somewhat worse.',
+    'Your withdrawal started in every year from {from} to {to} ({periods} periods of {years} years), with the whole portfolio in equities: real US returns (Shiller) cut by {haircut} points a year. Past {to}, the record goes on from {from}, so every period has its good and bad years. In today’s euros.',
   'fire.robust.never': 'The withdrawal simulation shows once the projection reaches the goal.',
-  'fire.hist.depleted': 'Periods that run out',
-  'fire.hist.depleted.value': '{count} of {periods}',
-  'fire.hist.depleted.note': 'The capital stops paying the salary',
-  'fire.hist.depleted.capped': 'With the {cap} % cap it cannot run out: the salary falls if needed',
-  'fire.hist.cut': 'Mean per period; {cut} with the salary cut in euros',
-  'fire.hist.minSalary': 'Lowest salary',
-  'fire.hist.minSalary.note': 'Real, in the worst year of all (goal: {net})',
-  'fire.hist.frozen': 'Years with a frozen salary',
-  'fire.hist.perPeriod': 'Mean per period',
-  'fire.hist.soldLow': 'Years selling in a drawdown',
-  'fire.hist.soldLow.note': 'Mean per period: bucket 3 more than {limit} % below its peak',
-  'fire.hist.median': 'Wealth after {years} years: median',
-  'fire.hist.worst': 'Wealth after {years} years: worst',
+  'fire.hist.minSalary': 'Lowest salary: worst period',
+  'fire.hist.medianSalary': 'Lowest salary: typical period',
+  'fire.hist.below': 'Years below your salary',
+  'fire.hist.below.note': 'Mean per period of {years} years',
+  'fire.hist.end': 'Wealth after {years} years',
+  'fire.hist.end.worst': 'Median; in the worst period, {amount}',
+  'fire.hist.expenses':
+    'With this rule the salary rises and falls with the portfolio: in the worst period it fell to {amount} a month, against the {net} of your goal. Your fixed expenses should fit in that figure; if they do not, lower the withdrawal rate.',
+  'fire.hist.expenses.never':
+    'With this rule the salary rises and falls with the portfolio, but in no period did it fall below your goal.',
   'fire.hist.from': 'Starting in {year}',
-  'fire.hist.tax': 'On average, income tax takes {amount} a year.',
-  'fire.hist.taxWealth': 'On average, income tax and wealth tax take {amount} a year.',
+  'fire.hist.tax': 'On average, income tax takes {rate} of what you withdraw.',
+  'fire.hist.taxWealth': 'On average, income tax and wealth tax take {rate} of what you withdraw.',
   'fire.data': 'Shiller’s data from {from} to {to}.',
   'fire.data.fetch': 'Look for new data',
   'fire.data.updated': 'Data updated: it now runs to {year}.',
@@ -776,69 +729,34 @@ export const en: Messages = {
   'fire.sim.title': 'Withdrawal year by year',
   'fire.sim.sub': '{years} years from when you arrive, in today’s euros.',
   'fire.path.objective': 'At {ret} %',
-  'fire.path.median': 'Median ({year})',
+  'fire.path.median': 'Typical ({year})',
   'fire.path.worst': 'Worst ({year})',
   'fire.sim.salary': 'Salary',
-  'fire.sim.rate': 'Withdrawal rate',
-  'fire.sim.covered': 'Years in buckets 1 and 2',
-  'fire.sim.rules':
-    'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes and never falls in euros. The goal is worked out at {rate} %.',
-  'fire.sim.rules.cap':
-    'Rules: spending leaves bucket 1 and bucket 2 refills it every year. Bucket 3 refills bucket 2 only if it is not more than {limit} % below its peak; in such a drawdown it only sells once bucket 2 is spent, and just enough for bucket 1. The salary keeps its real value while it fits in {ceiling} %; when it does not, it freezes, and it only falls in euros if it would take more than {cap} % of what is left: so the capital never runs out. The goal is worked out at {rate} %.',
+  'fire.sim.capital': 'Wealth',
+  'fire.sim.salaryMonth': 'Salary a month',
+  'fire.sim.tax': 'Taxes of the year',
+  'fire.sim.rule':
+    'Each year {rate} % of what the portfolio is worth at its start is withdrawn, and the rest stays invested in equities. As it always takes a share of what is left, the capital never runs out: what changes is the salary.',
   'fire.age': 'Age {age}',
   'fire.yearN': 'Year {n}',
-  'fire.cmp.title': 'Size of the defensive buckets',
-  'fire.cmp.sub':
-    'Your plan with different years in buckets 1 and 2 ({cash} in cash and the rest in bonds), over the same {periods} periods.',
-  'fire.cmp.years': 'Years',
-  'fire.cmp.fixed': 'No buckets: {total} in a fixed portfolio',
-  'fire.cmp.fixed.note':
-    'No buckets: the same split between cash, bonds and equity as your choice at the goal, rebalanced every year. If your buckets do not beat it, their advantage is mostly peace of mind: not seeing yourself sell equity in falls.',
-  'fire.cmp.split': '{total} ({cash} + {bonds})',
-  'fire.cmp.best': 'Recommended',
-  'fire.cmp.yours': 'Your choice',
-  'fire.cmp.defensive': 'Defensive at the goal',
-  'fire.cmp.soldLow': 'Years selling in a drawdown',
-  'fire.cmp.minSalary': 'Lowest salary',
-  'fire.cmp.median': 'Median at the end',
-  'fire.cmp.worst': 'Worst at the end',
-  'fire.cmp.note':
-    'Recommended: the one that runs out in the fewest periods; among those, the one with the highest lowest salary, then the fewest years with the salary frozen and, last, the most wealth in the worst. Fewer years sell more equity in falls; more years give up growth for decades. If you prefer to sell less in falls, a slightly larger one costs little.',
   'fire.cfg.see': 'See results',
-  'fire.cfg.assign.noData': 'Import your statements to assign each fund to a bucket.',
-  'fire.cfg.sub': 'Your goal, the buckets, the simulation, taxes and which fund goes in each bucket.',
+  'fire.cfg.assign.noData': 'Import your statements to choose which funds count for the salary.',
+  'fire.cfg.sub': 'Your goal, the simulation, the taxes and which funds count for the salary.',
   'fire.cfg.goal': 'Goal',
   'fire.cfg.net': 'Net salary',
   'fire.cfg.net.hint': 'What you want to receive each month once you stop, after tax and in today’s euros.',
-  'fire.cfg.rate': 'Withdrawal rate',
+  'fire.cfg.rate': 'Yearly withdrawal',
   'fire.cfg.rate.hint':
-    'Share of the capital you withdraw in the first year; with the salary, it sets the target capital.',
-  'fire.cfg.ceiling': 'Maximum rate in bad years',
-  'fire.cfg.ceiling.hint':
-    'If the salary goes above this share of the capital, it stops rising with inflation.',
-  'fire.cfg.maxRate': 'Withdrawal cap',
-  'fire.cfg.maxRate.hint':
-    'Never more than this share of what is left is taken: if the salary goes above it, it falls that year. So the capital never runs out. 0 to leave it out (the salary never falls in euros, but the capital can run out).',
+    'Share of what the portfolio is worth that you withdraw each year: the salary rises and falls with it and the capital never runs out. With the salary, it sets the target capital.',
   'fire.cfg.contribution': 'Contribution',
   'fire.cfg.contribution.hint': 'What you add each month until the goal; it rises every year with inflation.',
-  'fire.cfg.ret': 'Return of bucket 3',
-  'fire.cfg.ret.hint': 'Yearly and nominal: what you expect equities to return until the goal.',
+  'fire.cfg.ret': 'Expected return',
+  'fire.cfg.ret.hint': 'Yearly and nominal: what you expect the portfolio to return.',
   'fire.cfg.inflation': 'Inflation',
   'fire.cfg.inflation.hint': 'Yearly; used to show future amounts in today’s euros.',
   'fire.cfg.birthYear': 'Year of birth',
   'fire.cfg.birthYear.hint':
     'To show your age at the goal, end the horizon at 100 and raise the personal allowance at 65 and 75; 0 to leave it out.',
-  'fire.cfg.buckets': 'Buckets and withdrawal',
-  'fire.cfg.cashYears': 'Bucket 1: cash',
-  'fire.cfg.cashYears.hint': 'Years of gross salary in cash for everyday spending.',
-  'fire.cfg.bondYears': 'Bucket 2: bonds',
-  'fire.cfg.bondYears.hint': 'Years of gross salary in bonds, so you don’t sell equities in a fall.',
-  'fire.cfg.drawdownLimit': 'Drawdown that stops refills',
-  'fire.cfg.drawdownLimit.hint':
-    'If bucket 3 falls more than this from its peak, it doesn’t refill bucket 2 unless 2 runs out.',
-  'fire.cfg.cashReturn': 'Return of bucket 1',
-  'fire.cfg.bondReturn': 'Return of bucket 2',
-  'fire.cfg.nominal.hint': 'Yearly and nominal, for the projection.',
   'fire.cfg.sim': 'Historical simulation',
   'fire.cfg.horizon': 'Withdrawal horizon',
   'fire.cfg.horizon.hint':
@@ -846,9 +764,6 @@ export const en: Messages = {
   'fire.cfg.equityHaircut': 'Equity haircut',
   'fire.cfg.equityHaircut.hint':
     'Points a year taken from the historical US equity returns, which beat the rest of the world.',
-  'fire.cfg.compareYears': 'Years to compare',
-  'fire.cfg.compareYears.hint':
-    'Total years of buckets 1 and 2 compared in the size table, separated by commas.',
   'fire.cfg.tax': 'Taxes',
   'fire.cfg.tax.hint':
     'Savings scale: by default, the Spanish state scale in force since 2025. Change it if you pay tax in the Basque Country or Navarre, or when the law changes. Wealth tax: enter the average rate of your region’s scale over what exceeds the exemption. As withdrawals only realise gains held over a year, the joint limit with income tax cuts it to 20 %, and that is what is applied.',
@@ -864,9 +779,10 @@ export const en: Messages = {
     'With no other income it is taxed at 0 % in the savings base (5,550 € state). With your year of birth it rises at 65 and 75.',
   'fire.cfg.wealthRate': 'Average wealth tax rate',
   'fire.cfg.wealthRate.hint': 'Average rate on what goes over the allowance; 0 if you pay none.',
-  'fire.cfg.assign': 'Which fund goes in each bucket',
+  'fire.cfg.assign': 'Which funds count',
   'fire.cfg.assign.hint':
-    'By default everything is in bucket 3. “Out” leaves it out of the capital for the salary. Buckets 1 and 2 do not count in the plan weights.',
+    'All of them count by default. “Out” leaves a fund out of the salary’s capital, such as an emergency fund.',
+  'fire.assign.in': 'In',
   'fire.assign.out': 'Out',
   'fire.cfg.save': 'Save',
   'fire.cfg.restart': 'Measure the pace from today',
@@ -874,7 +790,7 @@ export const en: Messages = {
   'fire.cfg.saved': 'FIRE plan saved.',
   'fire.cfg.savedRestarted': 'FIRE plan saved. The pace is measured from today because the plan changed.',
   'fire.cfg.invalid': 'Check the values: they must be positive numbers.',
-  'fire.cfg.invalidMaxRate': 'The withdrawal cap must be 0 or under 100 %.',
+  'fire.cfg.invalidRate': 'The yearly withdrawal must be above 0 and under 100 %.',
   'fire.cfg.invalidBirthYear': 'The year of birth must be a year between 1900 and this one, or 0.',
   'fire.unit.month': '€/month',
   'fire.unit.years': 'years',

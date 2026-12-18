@@ -180,6 +180,63 @@ describe('backup', () => {
   });
 });
 
+describe('FIRE config', () => {
+  it('version 2 with buckets becomes the yearly share: bucket 0 stays out, the rest in', async () => {
+    const v2fire = {
+      net: 2000,
+      rate: 3,
+      ceiling: 3,
+      maxRate: 4.5,
+      contribution: 500,
+      ret: 7,
+      inflation: 2,
+      birthYear: 0,
+      cashYears: 1,
+      bondYears: 5,
+      drawdownLimit: 15,
+      cashReturn: 2,
+      bondReturn: 3,
+      horizon: 60,
+      equityHaircut: 1.5,
+      compareYears: [4, 5, 6],
+      taxBrackets: [{ upTo: null, rate: 20 }],
+      wealthExempt: 700_000,
+      wealthRate: 0,
+      allowance: 5550,
+      buckets: { OUT: 0, CASH: 1, EQ: 3 },
+      start: { day: 20_000, capital: 1000, fireMonth: 12, values: [100, 0, 900] },
+    };
+    await platform.write('config', { version: 2, value: { fire: v2fire } });
+    await store.load();
+    const f = store.config.value.fire;
+    expect(f.excluded).toEqual(['OUT']);
+    expect(f).toMatchObject({ net: 2000, rate: 3, contribution: 500, horizon: 60 });
+    expect(f.taxBrackets).toEqual([{ upTo: null, rate: 20 }]);
+    for (const k of [
+      'ceiling',
+      'maxRate',
+      'cashYears',
+      'bondYears',
+      'drawdownLimit',
+      'cashReturn',
+      'bondReturn',
+      'compareYears',
+      'buckets',
+    ])
+      expect(f).not.toHaveProperty(k);
+    // The pace was measured with money in the cash bucket: it starts again.
+    expect(f.start).toBeNull();
+  });
+
+  it('keeps a start measured with everything in equity, without its bucket values', async () => {
+    const start = { day: 20_000, capital: 1000, fireMonth: 12, values: [0, 0, 1000] };
+    await platform.write('config', { version: 2, value: { fire: { net: 1000, buckets: {}, start } } });
+    await store.load();
+    expect(store.config.value.fire.start).toEqual({ day: 20_000, capital: 1000, fireMonth: 12 });
+    expect(store.config.value.fire.excluded).toEqual([]);
+  });
+});
+
 // Files exactly as Rumbo 0.2 wrote them (no envelope, Spanish names, ISO dates).
 const V1_CONFIG = {
   version: 1,
@@ -307,7 +364,7 @@ describe('Rumbo 0.2 data', () => {
     // Saving writes the new envelope, which loads again unchanged.
     await store.config.save();
     expect(await platform.read('config')).toMatchObject({
-      version: 2,
+      version: 3,
       value: { preferences: { theme: 'dark' } },
     });
     const before = structuredClone(store.config.value);

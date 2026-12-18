@@ -1,4 +1,4 @@
-// FIRE view on the sample portfolio: configure the goal, read the figures, move a fund to bucket 1.
+// FIRE view on the sample portfolio: configure the goal, read the figures, leave a fund out.
 
 import { readFileSync } from 'node:fs';
 import { expect, type Page, test } from '@playwright/test';
@@ -17,10 +17,6 @@ async function configure(page: Page, values: Record<string, string>) {
   for (const [k, v] of Object.entries(values)) await page.locator(`input[data-key="${k}"]`).fill(v);
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
 }
-
-// Each paint of the FIRE view replays every historical period for several bucket sizes (about 1,100
-// withdrawal simulations); these tests repaint it often, so a busy machine needs more than 30 s.
-test.describe.configure({ timeout: 90_000 });
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -44,25 +40,23 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await expect(page.getByText('Sueldo posible hoy')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Cuándo llegas' })).toBeVisible();
   await expect(page.getByText(/En euros de entonces el objetivo/)).toBeVisible();
-  await expect(
-    page.getByRole('heading', { name: 'Traspasos para montar o recargar los cubos' }),
-  ).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tu plan en la historia' })).toBeVisible();
-  await expect(page.getByText('Periodos en que se agota')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Tamaño de los cubos defensivos' })).toBeVisible();
-  await expect(page.getByText('Recomendado', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sueldo más bajo: peor periodo')).toBeVisible();
+  await expect(page.getByText(/Tus gastos fijos deberían caber en esa cifra/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Retirada año a año' })).toBeVisible();
+  await expect(page.getByText(/cubo/i)).toHaveCount(0);
 
-  // Every fund starts in bucket 3; moving one to bucket 1 shows it there.
-  const cash = page.locator('.t-buckets tbody tr').first();
-  await expect(cash.locator('td').nth(1)).toHaveText(/^0\s€$/);
+  // Every fund counts; leaving one out lowers the capital for the salary.
+  const capital = page.locator('.fig', { hasText: 'Capital para el sueldo' }).locator('b');
+  const before = await capital.textContent();
   await page.getByRole('link', { name: 'Configurar', exact: true }).click();
-  await page.locator('[data-seg="bucket:XX0000000015"] [data-value="1"]').click();
-  await expect(page.locator('[data-seg="bucket:XX0000000015"] [data-value="1"]')).toHaveAttribute(
+  await page.locator('[data-seg="fund:XX0000000015"] [data-value="out"]').click();
+  await expect(page.locator('[data-seg="fund:XX0000000015"] [data-value="out"]')).toHaveAttribute(
     'aria-checked',
     'true',
   );
   await page.getByRole('link', { name: 'Ver resultados' }).click();
-  await expect(page.locator('.t-buckets tbody tr').first().locator('td').nth(1)).not.toHaveText(/^0\s€$/);
+  await expect(capital).not.toHaveText(before!);
 
   // Another withdrawal path repaints the simulation.
   await page.locator('[data-seg="path"] [data-value="median"]').click();
@@ -126,20 +120,24 @@ test('a change of plan measures the pace from today; a change of display does no
   await expect(page.getByText(/El ritmo se mide desde hoy porque ha cambiado el plan/)).toBeVisible();
 });
 
-test('a bucket assigned in Settings keeps the fields not saved yet, and a bad year of birth is refused', async ({
+test('a fund left out in Settings keeps the fields not saved yet, and a bad year of birth is refused', async ({
   page,
 }) => {
   await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
   await page.goto('/#settings/fire');
-  // The withdrawal cap is on by default, so the capital never runs out.
-  await expect(page.locator('input[data-key="maxRate"]')).toHaveValue('4.5');
+  // A yearly 2 % by default.
+  await expect(page.locator('input[data-key="rate"]')).toHaveValue('2');
   await page.locator('input[data-key="net"]').fill('2100');
-  // Assigning a bucket saves at once and repaints the form: the typed salary must survive.
-  await page.locator('[data-seg^="bucket:"] [data-value="1"]').first().click();
+  // Leaving a fund out saves at once and repaints the form: the typed salary must survive.
+  await page.locator('[data-seg^="fund:"] [data-value="out"]').first().click();
   await expect(page.locator('input[data-key="net"]')).toHaveValue('2100');
   await page.locator('input[data-key="birthYear"]').fill('35');
   await page.getByRole('button', { name: 'Guardar', exact: true }).click();
   await expect(
     page.getByText('El año de nacimiento debe ser un año entre 1900 y el actual, o 0.'),
   ).toBeVisible();
+  await page.locator('input[data-key="birthYear"]').fill('0');
+  await page.locator('input[data-key="rate"]').fill('0');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('La retirada anual debe ser mayor que 0 y menor que el 100 %.')).toBeVisible();
 });

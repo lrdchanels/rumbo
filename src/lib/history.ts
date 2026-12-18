@@ -6,9 +6,10 @@
 // year's dividends, in real terms. Bonds: a 10-year bond bought at par in January and sold as a
 // 9-year bond a year later (the usual reconstruction from the long rate). Cash: the long rate minus
 // one point, at least 0 (the file has no bill rates): 0.66 % real a year in 1928–2023 against about
-// 0.3 % for US bills (Damodaran), a little generous, and bucket 1 is small. Only complete years
-// (January of the next one and every month's dividend known) go in. Shiller's prices are monthly
-// averages, which smooth the yearly returns slightly.
+// 0.3 % for US bills (Damodaran), a little generous. Only complete years (January of the next one
+// and every month's dividend known) go in. Shiller's prices are monthly averages, which smooth the
+// yearly returns slightly. The FIRE simulation reads only equity and inflation; bonds and cash are
+// kept because they are part of the table and of the check of a download.
 //
 // No imports: scripts/history.mjs runs this file directly with Node to build history-data.ts.
 
