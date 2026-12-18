@@ -28,7 +28,6 @@ function paper() {
     text: v('text'),
     text2: v('text-2'),
     line: v('line'),
-    fill: v('fill'),
     accent: v('accent'),
     up: v('up'),
     down: v('down'),
@@ -103,7 +102,7 @@ export async function annualPdf(
     1,
     t('report.gain'),
     moneySigned(r.gain),
-    r.realised.net ? t('report.gain.note', { amount: moneySigned(r.realised.net) }) : '',
+    Math.abs(r.realised.net) >= 0.5 ? t('report.gain.note', { amount: moneySigned(r.realised.net) }) : '',
     sign(r.gain),
   );
   kpi(2, t('report.twr'), percentSigned(r.twr), vsBench, sign(r.twr));

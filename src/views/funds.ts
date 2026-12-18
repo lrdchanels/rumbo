@@ -54,8 +54,13 @@ export const funds: View = {
     const navDay = new Map(m.resolved.map((r) => [r.isin, r.lastData]));
     type PosRow = Position & { navDay: number | null; ter: number | null };
     const cost = portfolioCost(m.pos, m.profiles);
+    // The average only over the funds whose TER Yahoo publishes; with none, only that it is missing.
+    const known = cost.missing.length < m.pos.length;
+    const missing = cost.missing.length
+      ? t('funds.cost.missing', { funds: t('count.funds', { count: cost.missing.length }) })
+      : '';
     const costLine = m.pos.length
-      ? html`<p class="note cost-line">${t('funds.cost', { ter: percent(cost.ter, 2), yearly: money0(cost.yearly) })}${cost.missing.length ? ` ${t('funds.cost.missing', { funds: t('count.funds', { count: cost.missing.length }) })}` : ''}</p>`
+      ? html`<p class="note cost-line">${known ? `${t('funds.cost', { ter: percent(cost.ter, 2), yearly: money0(cost.yearly) })} ` : ''}${missing}</p>`
       : '';
     const posBox = el(
       html`<section class="block">${section(t('funds.open.title'), t('funds.open.sub'))}${costLine}</section>`,
