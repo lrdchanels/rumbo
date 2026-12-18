@@ -101,8 +101,10 @@ interface Round {
   force: boolean;
   cacheOnly: boolean;
   incomplete: boolean;
+  /** An exchange rate failed: what was not converted must be tried again next time. */
+  fxFailed: boolean;
   rate(currency: string): Promise<DaySeries | null>;
-  toEuros(series: Quote): Promise<DaySeries>;
+  toEuros(series: Quote): Promise<DaySeries | null>;
 }
 
 /** Context of one round of downloads: remembers exchange rates so they are not fetched twice. */
@@ -115,6 +117,7 @@ function round(cache: PriceCache, yahoo: QuoteSource, today: Day, force: boolean
     force,
     cacheOnly,
     incomplete: false,
+    fxFailed: false,
     rate(currency) {
       const key = `${currency}EUR=X`;
       let p = rates.get(key);
@@ -131,7 +134,8 @@ function round(cache: PriceCache, yahoo: QuoteSource, today: Day, force: boolean
       }
       return p;
     },
-    /** Yahoo series in EUR. Without an exchange rate it is left as it comes. */
+    /** Yahoo series in EUR; null without the exchange rate (a series in dollars must never be
+     *  stored as euros). */
     async toEuros(series) {
       let currency = series.currency;
       if (!currency || currency === 'EUR') return series;
@@ -141,7 +145,10 @@ function round(cache: PriceCache, yahoo: QuoteSource, today: Day, force: boolean
         currency = 'GBP';
       }
       const fx = await ctx.rate(currency);
-      if (!fx?.d.length) return { d: series.d, v };
+      if (!fx?.d.length) {
+        ctx.fxFailed = true;
+        return null;
+      }
       const f0 = first(series);
       const onCal = onCalendar(fx, { d0: f0, n: last(series) - f0 + 1 });
       return { d: series.d, v: v.map((x, i) => x * onCal[series.d[i]! - f0]!) };
@@ -193,7 +200,8 @@ async function fromYahoo(
     if (cacheOnly || (!open && last(prev) >= from)) return prev;
     if (!force && daysSince(cache, isin, today) === 0) return prev;
     const res = await yahoo.history(meta.ticker, last(prev) - OVERLAP_DAYS).catch(() => null);
-    if (res) put(cache, isin, await ctx.toEuros(res), {}, today);
+    const eur = res && (await ctx.toEuros(res));
+    if (eur) put(cache, isin, eur, {}, today);
     return cache.series[isin] ?? null;
   }
 
@@ -214,9 +222,11 @@ async function fromYahoo(
   for await (const ticker of candidates(isin, fixedTicker, yahoo)) {
     const res = await yahoo.history(ticker, from).catch(() => null);
     if (!res?.d.length || !alive(res, open, today)) continue;
+    const eur = await ctx.toEuros(res);
+    if (!eur) return null; // no exchange rate: try again next time, nothing stored
     // A new series replaces the old one (another ticker): they are not mixed.
     delete cache.series[isin];
-    put(cache, isin, await ctx.toEuros(res), { ticker, currency: res.currency, source: 'yahoo' }, today);
+    put(cache, isin, eur, { ticker, currency: res.currency, source: 'yahoo' }, today);
     return cache.series[isin] ?? null;
   }
   return null;
@@ -302,7 +312,9 @@ export async function history(mov: readonly Movement[], opts: HistoryOptions): P
       source = 'cost';
       series = { d: [d0], v: [averageCost(mov, isin)] };
     }
-    if (source !== 'yahoo' && !cacheOnly)
+    // Remember that Yahoo has nothing (so it is not asked at every start), unless it was the
+    // exchange rate that failed.
+    if (source !== 'yahoo' && !cacheOnly && !ctx.fxFailed)
       cache.meta[isin] = { source, updated: iso(today), ticker: ticker ?? undefined };
     if (source !== 'yahoo' && open) unquoted.push(isin);
     cols.set(isin, onCalendar(series, cal));
@@ -353,8 +365,8 @@ export async function benchmarkSeries(
     const from = covers && prev ? last(prev) - OVERLAP_DAYS : cal.d0;
     const res = await yahoo.history(ticker, from).catch(() => null);
     if (!res?.d.length && !prev) return null;
-    if (res?.d.length)
-      put(cache, key, await ctx.toEuros(res), { ticker, currency: res.currency, source: 'yahoo' }, today);
+    const eur = res?.d.length ? await ctx.toEuros(res) : null;
+    if (res && eur) put(cache, key, eur, { ticker, currency: res.currency, source: 'yahoo' }, today);
     series = cache.series[key];
   }
   return series?.d.length ? onCalendar(series, cal) : null;

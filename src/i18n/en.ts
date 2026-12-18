@@ -564,8 +564,12 @@ export const en: Messages = {
   'tax.net.note': 'what would go to the savings base',
   'tax.deferred': 'Deferred losses',
   'tax.deferred.note': 'you bought the same fund within the window',
+  'tax.released': 'Released losses',
+  'tax.released.note': 'deferred earlier; you sold what you bought back',
+  'tax.releasedRow': 'Releases a deferred loss ({amount})',
+  'tax.releasedCsv': 'Deferred loss released: {amount}',
   'tax.legal':
-    'It is an estimate so that it does not catch you by surprise. What you declare is what your broker reports in the annual tax report and the Tax Agency’s data. Losses deferred by the anti-abuse rule (two months if the security is listed, like an ETF; one year for funds) can be used when you sell the units bought back.',
+    'It is an estimate so that it does not catch you by surprise. What you declare is what your broker reports in the annual tax report and the Tax Agency’s data. Losses deferred by the anti-abuse rule (two months if the security is listed, like an ETF; one year for funds) count in the year you sell the units bought back, and Rumbo adds them then.',
   'tax.col.sale': 'Sale',
   'tax.col.purchase': 'Purchase',
   'tax.col.cost': 'Acquisition value',

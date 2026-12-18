@@ -131,6 +131,76 @@ describe('Tax report', () => {
     expect(r.losses).toBeCloseTo(-200);
   });
 
+  it('a deferred loss is released when the units bought back are sold', () => {
+    const rep = taxReport(
+      mov([
+        ['2024-01-01', 'A', 10, 1000],
+        ['2025-03-01', 'A', -10, -800], // loss of 200
+        ['2025-09-01', 'A', 5, 400], // defers half of it
+        ['2026-11-01', 'A', -5, -450], // gain of 50 and the 100 deferred
+      ]),
+    );
+    const y25 = yearSummary(rep, 2025);
+    const y26 = yearSummary(rep, 2026);
+    expect(y25.deferred).toBeCloseTo(-100);
+    expect(y26.released).toBeCloseTo(-100);
+    expect(y26.gains).toBeCloseTo(50);
+    expect(y26.net).toBeCloseTo(-50);
+    // Over the years the whole loss counts once.
+    expect(y25.net + y26.net).toBeCloseTo(-200 + 50);
+  });
+
+  it('a deferral held by earlier units is released in proportion to what is sold', () => {
+    const rep = taxReport(
+      mov([
+        ['2024-01-10', 'A', 10, 1000],
+        ['2025-02-01', 'A', 4, 320], // held after the sale: defers 80
+        ['2025-03-01', 'A', -10, -800], // loss of 200
+        ['2026-06-01', 'A', -2, -160], // half of the 4: releases 40
+        ['2026-09-01', 'A', -2, -160], // the other half: 40 more
+      ]),
+    );
+    expect(yearSummary(rep, 2025).deferred).toBeCloseTo(-80);
+    expect(yearSummary(rep, 2026).released).toBeCloseTo(-80);
+    expect(rep.sales.filter((v) => v.year === 2026).map((v) => v.released)).toEqual([
+      expect.closeTo(-40),
+      expect.closeTo(-40),
+    ]);
+  });
+
+  it('a deferral follows the units bought back through a transfer', () => {
+    const rep = taxReport(
+      mov([
+        ['2024-01-01', 'A', 10, 1000],
+        ['2025-03-01', 'A', -10, -800], // loss of 200
+        ['2025-04-01', 'A', 10, 800], // defers all of it
+        ['2025-06-02', 'A', -10, -800, true],
+        ['2025-06-04', 'B', 20, 800, true],
+        ['2026-02-01', 'B', -20, -900], // gain of 100 over the inherited cost, and the 200
+      ]),
+    );
+    expect(rep.warnings).toEqual([]);
+    expect(yearSummary(rep, 2025).net).toBeCloseTo(0);
+    const y26 = yearSummary(rep, 2026);
+    expect(y26.released).toBeCloseTo(-200);
+    expect(y26.net).toBeCloseTo(-100);
+  });
+
+  it('a repurchase that deferred a loss does not defer another one', () => {
+    const rep = taxReport(
+      mov([
+        ['2024-01-01', 'A', 20, 2000],
+        ['2025-03-01', 'A', -10, -800], // loss of 200
+        ['2025-04-01', 'A', 10, 800], // defers it
+        ['2025-05-01', 'A', -10, -800], // FIFO: the other 2024 units, loss of 200
+      ]),
+    );
+    // The April units are still held, but they already defer the first loss.
+    const r = yearSummary(rep, 2025);
+    expect(r.deferred).toBeCloseTo(-200);
+    expect(r.losses).toBeCloseTo(-200);
+  });
+
   it('an unpaired transfer is treated as a sale and warns', () => {
     const m = mov([
       ['2024-01-01', 'A', 10, 1000],
