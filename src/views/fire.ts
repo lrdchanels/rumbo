@@ -12,6 +12,7 @@ import {
   contributedSince,
   expectedAt,
   type FireConfig,
+  goalForFloor,
   historicalPath,
   history,
   historyStarts,
@@ -27,9 +28,11 @@ import {
   requiredReturn,
   type WithdrawalYear,
   withdrawalPhase,
+  yearlySale,
 } from '../lib/fire';
 import { checkHistory, type HistoryProblem, lastYear, newerHistory, parseShiller } from '../lib/history';
 import { BUNDLED_HISTORY } from '../lib/history-data';
+import { OUTSIDE_PLAN, weightsByClass } from '../lib/plan';
 import { valueSeries } from '../lib/series';
 import { type Model, nameOf } from '../model';
 import { platform } from '../platform';
@@ -45,8 +48,10 @@ import {
   number,
   percent,
   signClass,
+  units,
 } from '../ui/format';
 import { el, esc, html, type Raw } from '../ui/html';
+import { table } from '../ui/table';
 import { toast } from '../ui/toast';
 import type { View, ViewContext } from './types';
 
@@ -85,6 +90,7 @@ function compute(m: Model, cfg: FireConfig) {
   const acc = accumulate(lots, p, m.today);
   const coast = accumulate(lots, p, m.today, { contribution: 0 });
   const salaryNow = netFor(p.rate * capital, lots, p) / 12;
+  const sale = sellThisYear(m, pos, nav, included, capital, p);
   const start = cfg.start;
   const contributed = start ? contributedSince(m.mov, start.day, included) : 0;
   return {
@@ -97,6 +103,7 @@ function compute(m: Model, cfg: FireConfig) {
     acc,
     coast,
     salaryNow,
+    sale,
     // The pace needs a month to mean anything.
     pace:
       start && monthsBetween(start.day, m.today) >= 1
@@ -105,6 +112,36 @@ function compute(m: Model, cfg: FireConfig) {
   };
 }
 type Fire = ReturnType<typeof compute>;
+
+/** This year's sale: `rate` of the capital over the plan classes (all the funds as one when there is
+ *  no plan), each fund with its own FIFO lots. */
+function sellThisYear(
+  m: Model,
+  pos: Model['pos'],
+  nav: ReadonlyMap<string, number>,
+  included: (isin: string) => boolean,
+  capital: number,
+  p: Params,
+) {
+  const fundLots = new Map(
+    pos.map((x) => [
+      x.isin,
+      lotsOf(
+        m.tax.open.filter((l) => l.isin === x.isin),
+        () => nav.get(x.isin) ?? Number.NaN,
+        included,
+      ),
+    ]),
+  );
+  const inClass = new Set(m.planClasses.flatMap((c) => c.isins));
+  const classes = m.planClasses.length
+    ? weightsByClass(pos, m.planClasses, store.config.value.orders).map((c) => ({
+        ...c,
+        isins: c.name === OUTSIDE_PLAN ? pos.map((x) => x.isin).filter((i) => !inClass.has(i)) : c.isins,
+      }))
+    : [{ name: '', value: capital, target: 1, isins: pos.map((x) => x.isin) }];
+  return yearlySale(classes, fundLots, p.rate * capital, capital, p);
+}
 
 /** Starting point to measure the pace from: today, with today's capital and expected arrival. */
 export function startPoint(m: Model, cfg: FireConfig): NonNullable<FireConfig['start']> {
@@ -146,6 +183,7 @@ export const fire: View = {
     }
     const f = compute(m, cfg);
     root.append(headBlock(m, f));
+    root.append(saleBlock(f));
     root.append(arrivalBlock(m, f, s, ctx));
     robustnessBlock(root, m, f, s, ctx);
   },
@@ -209,6 +247,40 @@ function headBlock(m: Model, f: Fire): HTMLElement {
         <i style="width:${Math.min(reached, 1) * 100}%"></i>
       </div>
     </section>`);
+}
+
+/* ---------- this year's withdrawal ---------- */
+
+function saleBlock(f: Fire): HTMLElement {
+  const { sale, cfg, acc } = f;
+  const nav = new Map(f.pos.map((x) => [x.isin, x.nav]));
+  const className = (c: string) => (c === OUTSIDE_PLAN ? t('plan.outside') : c || '—');
+  const rows = sale.rows.map((r) => ({ ...r, units: r.amount / (nav.get(r.isin) ?? Number.NaN) }));
+  const saving = sale.taxFifo - sale.tax;
+  const box = el(html`
+    <section class="block">
+      ${section(t('fire.sale.title'), t(acc.fireMonth === 0 ? 'fire.sale.reached' : 'fire.sale.before', { rate: number(cfg.rate, 1) }))}
+      <div class="sale-table"></div>
+      <p class="fire-line">${t('fire.sale.total', {
+        gross: money0(sale.gross),
+        tax: money0(sale.tax),
+        net: money0(sale.net / 12),
+      })}${saving > 1 ? html` ${t('fire.sale.saving', { amount: money0(saving) })}` : ''}</p>
+      <p class="note">${t('fire.sale.note')}</p>
+    </section>`);
+  box.querySelector('.sale-table')!.replaceWith(
+    table(
+      [
+        { key: 'isin', title: t('fire.sale.col.fund'), fmt: (v) => fund(v as string) },
+        { key: 'group', title: t('fire.sale.col.class'), fmt: (v) => className(v as string) },
+        { key: 'amount', title: t('fire.sale.col.amount'), num: true, fmt: (v) => money0(v as number) },
+        { key: 'units', title: t('fire.sale.col.units'), num: true, fmt: (v) => units(v as number) },
+        { key: 'gain', title: t('fire.sale.col.gain'), num: true, fmt: (v) => money0(v as number) },
+      ],
+      rows,
+    ),
+  );
+  return box;
 }
 
 /* ---------- when you arrive ---------- */
@@ -363,14 +435,61 @@ function projectionChart(node: HTMLElement, m: Model, f: Fire, acc: Accumulation
 
 /** The historical record takes a moment: kept while nothing changes. */
 let cached: { key: string; hist: ReturnType<typeof history> } | null = null;
+let cachedFloor: { key: string; acc: Accumulation | null } | null = null;
 
-function historical(lots: readonly Lot[], p: Params) {
-  const key = JSON.stringify([
+const keyOf = (lots: readonly Lot[], p: Params, ...more: unknown[]) =>
+  JSON.stringify([
     { ...p, history: [p.history.from, lastYear(p.history)] },
     lots.map((l) => [l.day, l.cost, l.value]),
+    more,
   ]);
+
+function historical(lots: readonly Lot[], p: Params) {
+  const key = keyOf(lots, p);
   if (cached?.key !== key) cached = { key, hist: history(lots, p) };
   return cached.hist;
+}
+
+/** The goal whose worst period still pays the fixed expenses (several runs of the record). */
+function floorGoal(m: Model, f: Fire) {
+  const key = keyOf(f.lots, f.p, f.cfg.fixed, f.cfg.birthYear, m.today);
+  if (cachedFloor?.key !== key)
+    cachedFloor = {
+      key,
+      acc: goalForFloor(f.lots, f.p, m.today, f.cfg.fixed * 12, (months) => goalParams(m, f, months)),
+    };
+  return cachedFloor.acc;
+}
+
+/** The parameters of the withdrawal phase for a goal `months` away: the tax limits as they will be
+ *  then and, with a known age, the simulation stopped at 100. */
+function goalParams(m: Model, f: Fire, months: number): Params {
+  const age = ageAt(f.cfg, m, months);
+  const { horizon } = f.p;
+  return {
+    ...atGoal(f.p, months),
+    horizon: age === null ? horizon : Math.max(Math.min(horizon, 100 - age), 1),
+  };
+}
+
+/** What the fixed expenses need, or the general warning when none are given. */
+function expensesLine(m: Model, f: Fire, minSalary: number): string {
+  const { cfg, acc } = f;
+  if (!(cfg.fixed > 0))
+    return minSalary >= f.p.net - 0.5
+      ? t('fire.hist.expenses.never')
+      : t('fire.hist.expenses', { amount: money0(minSalary / 12), net: money0(cfg.net) });
+  const amount = money0(cfg.fixed);
+  if (minSalary >= cfg.fixed * 12 - 0.5) return t('fire.hist.fixed.fits', { amount });
+  const g = floorGoal(m, f);
+  if (!g || g.fireMonth === null) return t('fire.hist.fixed.never', { amount });
+  if (g.fireMonth === 0) return t('fire.hist.fixed.now', { amount, target: money0(g.target) });
+  return t('fire.hist.fixed.need', {
+    amount,
+    target: money0(g.target),
+    month: monthLong(arrivalMonth(m, g.fireMonth)),
+    later: yearsMonths(Math.max(g.fireMonth - (acc.fireMonth ?? 0), 0)),
+  });
 }
 
 /** Why a downloaded record is not used, in words. */
@@ -431,12 +550,8 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     root.append(box);
     return;
   }
-  // The tax limits as they will be at the goal; with a known age the simulation stops at 100.
   const ageStart = ageAt(cfg, m, acc.fireMonth);
-  const ps: Params = {
-    ...atGoal(p, acc.fireMonth),
-    horizon: ageStart === null ? p.horizon : Math.max(Math.min(p.horizon, 100 - ageStart), 1),
-  };
+  const ps = goalParams(m, f, acc.fireMonth);
   const h = historical(acc.lots, ps);
   const starts = historyStarts(ps.history);
   const fig = (label: string, value: string, note = '', cls = '') =>
@@ -444,10 +559,12 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
   const perMonth = (v: number) => t('fire.perMonth', { amount: money0(v / 12) });
 
   const kind = PATHS.includes(s.path as PathKind) ? (s.path as PathKind) : 'worst';
+  const startYear = kind === 'median' ? h.medianYear : h.minYear;
   const path =
-    kind === 'objective'
-      ? objectivePath(ps, ps.horizon)
-      : historicalPath(ps, kind === 'median' ? h.medianYear : h.minYear, ps.horizon);
+    kind === 'objective' ? objectivePath(ps, ps.horizon) : historicalPath(ps, startYear, ps.horizon);
+  // Year of the phase in which a historical period runs past the record and starts again from its first year.
+  const wrapAt = kind === 'objective' ? null : lastYear(ps.history) - startYear + 1;
+  const wraps = wrapAt !== null && wrapAt < ps.horizon;
   const w = withdrawalPhase(acc.lots, ps, path);
   const pathNames: Record<PathKind, string> = {
     objective: t('fire.path.objective', { ret: number(cfg.ret, 1) }),
@@ -475,11 +592,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ${fig(t('fire.hist.below'), number(h.below, 1), t('fire.hist.below.note', { years: ps.horizon }))}
         ${fig(t('fire.hist.end', { years: ps.horizon }), money0(h.medianEnd), t('fire.hist.end.worst', { amount: money0(h.worstEnd) }))}
       </div>
-      <p class="fire-line fire-expenses">${
-        h.minSalary >= ps.net - 0.5
-          ? t('fire.hist.expenses.never')
-          : t('fire.hist.expenses', { amount: money0(h.minSalary / 12), net: money0(cfg.net) })
-      }</p>
+      <p class="fire-line fire-expenses">${expensesLine(m, f, h.minSalary)}</p>
       <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { rate: percent(h.taxRate, 1) })}</p>
     </section>`);
   box.append(dataLine(ps.history, ctx));
@@ -496,7 +609,9 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ),
       )}
       <div class="chart g-sim"></div>
-      <p class="note">${t('fire.sim.rule', { rate: number(cfg.rate, 1) })}</p>
+      <p class="note">${t('fire.sim.rule', { rate: number(cfg.rate, 1) })}${kind === 'worst' ? ` ${t('fire.sim.worst')}` : ''}${
+        wraps ? ` ${t('fire.sim.wrap', { to: lastYear(ps.history), from: ps.history.from })}` : ''
+      }</p>
     </section>`);
   root.append(box, sim);
   sim.querySelector('[data-seg="path"]')!.addEventListener('click', (e) => {
@@ -506,11 +621,19 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
       ctx.rerender();
     }
   });
-  requestAnimationFrame(() => simChart(sim.querySelector<HTMLElement>('.g-sim')!, w.years, yearLabel));
+  requestAnimationFrame(() =>
+    simChart(sim.querySelector<HTMLElement>('.g-sim')!, w.years, yearLabel, wraps ? wrapAt : null),
+  );
 }
 
-/** Capital and salary year by year along one withdrawal path, in today's euros. */
-function simChart(node: HTMLElement, years: WithdrawalYear[], yearLabel: (y: number) => string) {
+/** Capital and salary year by year along one withdrawal path, in today's euros; a dashed line where
+ *  the record starts again (`wrapAt`). */
+function simChart(
+  node: HTMLElement,
+  years: WithdrawalYear[],
+  yearLabel: (y: number) => string,
+  wrapAt: number | null,
+) {
   if (!node.isConnected) return;
   const c = colors();
   const row = (colour: string, name: string, text: string) =>
@@ -546,6 +669,16 @@ function simChart(node: HTMLElement, years: WithdrawalYear[], yearLabel: (y: num
           lineStyle: { width: 0 },
           itemStyle: { color: c.accent },
           areaStyle: { color: c.accentSoft, opacity: 0.85 },
+          markLine:
+            wrapAt === null
+              ? undefined
+              : {
+                  silent: true,
+                  symbol: 'none',
+                  lineStyle: { color: c.neutral, type: 'dashed' },
+                  label: { show: false },
+                  data: [{ xAxis: wrapAt }],
+                },
         },
         {
           name: t('fire.sim.salaryMonth'),

@@ -210,6 +210,8 @@ describe('FIRE config', () => {
     await store.load();
     const f = store.config.value.fire;
     expect(f.excluded).toEqual(['OUT']);
+    // Added later with a default: loads as not given.
+    expect(f.fixed).toBe(0);
     expect(f).toMatchObject({ net: 2000, rate: 3, contribution: 500, horizon: 60 });
     expect(f.taxBrackets).toEqual([{ upTo: null, rate: 20 }]);
     for (const k of [

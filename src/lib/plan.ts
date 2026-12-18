@@ -259,6 +259,25 @@ export function splitContribution(
   }
 }
 
+/**
+ * The mirror of `splitContribution`: splits a sale among the classes in proportion to what each
+ * holds above its target in the smaller portfolio, so selling also rebalances (with targets adding
+ * up to 1 that excess always covers the sale). Never takes more than a class holds.
+ */
+export function splitWithdrawal(
+  classes: readonly { value: number; target: number }[],
+  amount: number,
+): number[] {
+  const total = classes.reduce((s, c) => s + c.value, 0);
+  const sell = Math.min(Math.max(amount, 0), total);
+  const excess = classes.map((c) => Math.max(c.value - c.target * (total - sell), 0));
+  const excessSum = excess.reduce((s, x) => s + x, 0);
+  // Targets that do not add up to 1 leave too little excess: then by what each holds.
+  const base = excessSum >= sell - TOL ? excess : classes.map((c) => c.value);
+  const baseSum = base.reduce((s, x) => s + x, 0);
+  return base.map((x) => (baseSum > 0 ? (x / baseSum) * sell : 0));
+}
+
 /** Rounds to whole euros keeping the total (the loose euros go to the largest fractions). */
 export function wholeEuros(split: readonly number[]): number[] {
   const whole = split.map((r) => Math.floor(r + TOL));

@@ -17,6 +17,8 @@
 //    every period of the US record since 1871 (lib/history.ts: the one the app ships with or a
 //    newer download, read as a circle past its last year) with equity cut by `equityHaircut`.
 //    Periods are ranked by their lowest real salary: that is what a bad period does to you.
+//  - The simulation takes the oldest lots of all the funds; this year's real sale (`yearlySale`)
+//    chooses: FIFO runs per fund, so it sells what is above its target and the funds with least gain.
 // Orientative: no other income (so the personal allowance shelters the first euros of gain, raised at
 // 65 and 75 when the age is known), the tax scale of the configuration, yearly steps.
 
@@ -24,6 +26,7 @@ import { type Day, yearOf } from './dates';
 import type { HistoryData } from './history';
 import { BUNDLED_HISTORY } from './history-data';
 import { TOL } from './movements';
+import { splitWithdrawal } from './plan';
 
 /** One bracket of the savings tax scale: `rate` (%) up to `upTo` € (null: no limit). */
 export interface Bracket {
@@ -58,6 +61,8 @@ export interface FireConfig {
   net: number;
   /** Share of the capital withdrawn each year, gross (%): it sets the goal and every salary. */
   rate: number;
+  /** Net salary per month that cannot be cut (rent, bills); 0 = not given. */
+  fixed: number;
   /** Contribution per month. */
   contribution: number;
   /** Yearly nominal return of the portfolio (%). */
@@ -84,6 +89,7 @@ export interface FireConfig {
 export const fireDefaults = (): FireConfig => ({
   net: 0,
   rate: 2,
+  fixed: 0,
   contribution: 0,
   ret: 7,
   inflation: 2,
@@ -625,4 +631,90 @@ export function history(lots: readonly Lot[], p: Params): HistoryResult {
     worstEnd: bySalary[0]!.end,
     taxRate: mean((w) => w.taxRate),
   };
+}
+
+/**
+ * The salary goal whose worst historical period still pays `floor` a year: what the fixed expenses
+ * need. The worst salary grows almost in proportion to the goal, so a few fixed-point rounds on the
+ * net land on it. `at` gives the parameters of the withdrawal phase for a goal `months` away. null
+ * when that goal is not reached within the projection.
+ */
+export function goalForFloor(
+  lots: readonly Lot[],
+  p: Params,
+  day: number,
+  floor: number,
+  at: (months: number) => Params,
+): Accumulation | null {
+  let net = p.net;
+  let acc: Accumulation | null = null;
+  for (let i = 0; i < 8; i++) {
+    acc = accumulate(lots, { ...p, net }, day);
+    if (acc.fireMonth === null || !acc.lots.length) return null;
+    const worst = history(acc.lots, at(acc.fireMonth)).minSalary;
+    if (Math.abs(worst - floor) <= 0.005 * floor) break;
+    net *= worst > 0 ? floor / worst : 2;
+  }
+  return acc;
+}
+
+/* ---------- this year's withdrawal ---------- */
+
+export interface SaleRow {
+  isin: string;
+  /** Class it belongs to. */
+  group: string;
+  amount: number;
+  /** Gain of the units sold (FIFO inside the fund). */
+  gain: number;
+}
+
+export interface YearlySale {
+  rows: SaleRow[];
+  gross: number;
+  tax: number;
+  net: number;
+  /** Tax of taking the same amount from the oldest lots of all the funds, as the simulation does. */
+  taxFifo: number;
+}
+
+/**
+ * This year's withdrawal of `amount`: split among the classes by `splitWithdrawal` (what is above its
+ * target first, so selling rebalances) and, inside a class, taken first from the funds whose FIFO
+ * lots carry the least gain per euro. FIFO runs per fund, so choosing the fund is choosing the tax.
+ * `lots` are the lots of every fund in the FIRE capital, by ISIN, oldest first; `capital` is what
+ * that capital is worth (for the wealth tax).
+ */
+export function yearlySale(
+  classes: readonly { name: string; value: number; target: number; isins: readonly string[] }[],
+  lots: ReadonlyMap<string, readonly Lot[]>,
+  amount: number,
+  capital: number,
+  t: Tax,
+): YearlySale {
+  const split = splitWithdrawal(classes, amount);
+  const rows: SaleRow[] = [];
+  classes.forEach((c, i) => {
+    let left = split[i]!;
+    const funds = c.isins
+      .map((isin) => {
+        const l = lots.get(isin) ?? [];
+        const value = worth(l);
+        const part = Math.min(left, value);
+        return { isin, l, value, perEuro: part > TOL ? gainFor(l, part) / part : 0 };
+      })
+      .filter((f) => f.value > TOL)
+      .sort((a, b) => a.perEuro - b.perEuro);
+    for (const f of funds) {
+      if (left <= TOL) break;
+      const sold = Math.min(left, f.value);
+      rows.push({ isin: f.isin, group: c.name, amount: sold, gain: gainFor(f.l, sold) });
+      left -= sold;
+    }
+  });
+  const gross = rows.reduce((s, r) => s + r.amount, 0);
+  const gain = rows.reduce((s, r) => s + r.gain, 0);
+  const tax = savingsTax(gain, t.brackets, allowanceOf(t)) + wealthTax(capital, t);
+  const all = [...lots.values()].flat().sort((a, b) => a.day - b.day);
+  return { rows, gross, tax, net: gross - tax, taxFifo: gross - netFor(gross, all, t, capital) };
 }
