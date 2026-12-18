@@ -160,6 +160,30 @@ describe('Prices', () => {
     expect(searches).toBe(0);
   });
 
+  it('a series in dollars is never stored as euros when the exchange rate fails', async () => {
+    const data: Record<string, DaySeries & { currency?: string }> = {
+      USX: { ...series('2025-01-01', Array(20).fill(100)), currency: 'USD' },
+    };
+    const yahoo = fakeYahoo(data);
+    const cache = emptyCache();
+    const m = mov.filter((o) => o.isin === 'U');
+    const opts = { funds: { U: { ticker: 'USX' } }, cache, yahoo };
+    // No rate: nothing stored, and no «no quote» note that would skip Yahoo for a week.
+    await history(m, { ...opts, today });
+    expect(cache.series.U).toBeUndefined();
+    expect(cache.meta.U).toBeUndefined();
+    // With the rate the series is converted.
+    data['USDEUR=X'] = series('2024-12-01', Array(50).fill(0.9));
+    let r = await history(m, { ...opts, today, force: true });
+    expect(lastOf(r.prices.cols.get('U'))).toBeCloseTo(90);
+    // The rate fails again on an update: the stored euros are kept as they are.
+    delete data['USDEUR=X'];
+    delete cache.series['USDEUR=X'];
+    r = await history(m, { ...opts, today: today + 5, force: true });
+    expect(cache.series.U!.v.every((v) => Math.abs(v - 90) < 1e-9)).toBe(true);
+    expect(lastOf(r.prices.cols.get('U'))).toBeCloseTo(90);
+  });
+
   it('benchmark on the calendar', async () => {
     const yahoo = fakeYahoo({ IDX: series('2024-12-30', [1, 2, 3, 4, 5]) });
     const s = await benchmarkSeries(

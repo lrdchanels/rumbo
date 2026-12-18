@@ -8,6 +8,8 @@
 //    still held after selling (not the ones sold); after, all of them. The proportional part is
 //    deferred: min(1, homogeneous / sold). Each repurchased unit defers only once. Units arriving
 //    by transfer are not a repurchase: they continue the original investment.
+//    The deferred loss rides on the units that caused it (through transfers too) and is released
+//    (art. 33.5 LIRPF) in the year those units are sold, in proportion to the units sold.
 // It is orientative: the right figure is the broker's tax report.
 
 import { addMonths, type Day, yearOf } from './dates';
@@ -131,11 +133,19 @@ export function pairTransfers(mov: readonly Movement[]): { groups: TransferGroup
   return { groups, unpaired: [...pending, ...free].sort((a, b) => a.day - b.day) };
 }
 
-interface Piece {
+/** Units of a lot that deferred a loss, and the deferred euros (≤ 0) they carry. */
+interface Deferral {
+  deferUnits: number;
+  deferLoss: number;
+}
+
+interface Piece extends Deferral {
   day: Day | null;
   units: number;
   cost: number;
 }
+
+type Share = { day: Day | null; n: number; cost: number } & Deferral;
 
 interface ValuedPiece extends Piece {
   value: number;
@@ -143,7 +153,7 @@ interface ValuedPiece extends Piece {
 
 interface GroupState extends TransferGroup {
   pieces: ValuedPiece[];
-  split?: Map<Movement, { day: Day | null; n: number; cost: number }[]>;
+  split?: Map<Movement, Share[]>;
 }
 
 /**
@@ -152,8 +162,16 @@ interface GroupState extends TransferGroup {
  * (keeping each lot's exact age). What does not match is shared in proportion to value: each
  * incoming leg takes from each remaining lot its share, with its cost.
  */
-function share(g: GroupState): Map<Movement, { day: Day | null; n: number; cost: number }[]> {
-  const out = new Map(g.incoming.map((e) => [e, [] as { day: Day | null; n: number; cost: number }[]]));
+function share(g: GroupState): Map<Movement, Share[]> {
+  const out = new Map(g.incoming.map((e) => [e, [] as Share[]]));
+  // Deferred units keep their share of the lot; the deferred euros go with the cost.
+  const carry = (t: ValuedPiece, n: number, part: number): Share => ({
+    day: t.day,
+    n,
+    cost: costOf(t) * part,
+    deferUnits: t.units > 0 ? (n * t.deferUnits) / t.units : 0,
+    deferLoss: t.deferLoss * part,
+  });
   const costOf = (t: ValuedPiece) => (Number.isNaN(t.cost) ? t.value : t.cost);
   let lots = [...g.pieces];
   const left: Movement[] = [];
@@ -164,7 +182,7 @@ function share(g: GroupState): Map<Movement, { day: Day | null; n: number; cost:
       left.push(e);
       continue;
     }
-    out.get(e)!.push({ day: lots[k]!.day, n: e.units, cost: costOf(lots[k]!) });
+    out.get(e)!.push(carry(lots[k]!, e.units, 1));
     lots.splice(k, 1);
   }
   if (!left.length) return out;
@@ -178,21 +196,17 @@ function share(g: GroupState): Map<Movement, { day: Day | null; n: number; cost:
   const incoming = left.reduce((s, e) => s + e.amount, 0);
   for (const e of left) {
     for (const t of lots) {
-      out
-        .get(e)!
-        .push({ day: t.day, n: (e.units * t.value) / value, cost: (costOf(t) * e.amount) / incoming });
+      out.get(e)!.push(carry(t, (e.units * t.value) / value, e.amount / incoming));
     }
   }
   return out;
 }
 
-interface Lot {
+interface Lot extends Deferral {
   day: Day;
   units: number;
   price: number;
   inherited?: boolean;
-  /** Units of this lot already used to defer a loss. */
-  deferring?: number;
 }
 
 /** Inserts a lot keeping the queue ordered by acquisition date (stable). */
@@ -209,12 +223,17 @@ function consume(queue: Lot[], amount: number): Piece[] {
   while (pending > TOL && queue.length) {
     const lot = queue[0]!;
     const used = Math.min(pending, lot.units);
-    pieces.push({ day: lot.day, units: used, cost: used * lot.price });
+    const part = used / lot.units;
+    const deferUnits = lot.deferUnits * part;
+    const deferLoss = lot.deferLoss * part;
+    pieces.push({ day: lot.day, units: used, cost: used * lot.price, deferUnits, deferLoss });
+    lot.deferUnits -= deferUnits;
+    lot.deferLoss -= deferLoss;
     lot.units -= used;
     pending -= used;
     if (lot.units <= TOL) queue.shift();
   }
-  if (pending > TOL) pieces.push({ day: null, units: pending, cost: NaN });
+  if (pending > TOL) pieces.push({ day: null, units: pending, cost: NaN, deferUnits: 0, deferLoss: 0 });
   return pieces;
 }
 
@@ -230,6 +249,8 @@ export interface Sale {
   /** Deferred part of the loss (≤ 0). */
   deferred: number;
   isDeferred: boolean;
+  /** Loss deferred by an earlier sale and released now that these units are sold (≤ 0). */
+  released: number;
   year: number;
 }
 
@@ -287,8 +308,12 @@ export function taxReport(
   };
   const sales: Sale[] = [];
 
-  // Real purchases (not paired incoming transfers), with what they can still defer.
-  const repurchases = mov.filter((o) => o.units > TOL && !isIncoming(o)).map((o) => ({ o, free: o.units }));
+  // Real purchases (not paired incoming transfers), with what they can still defer and the
+  // deferral they will carry once bought.
+  const repurchases = mov
+    .filter((o) => o.units > TOL && !isIncoming(o))
+    .map((o) => ({ o, free: o.units, deferUnits: 0, deferLoss: 0 }));
+  const repurchaseOf = new Map(repurchases.map((r) => [r.o, r]));
 
   /** Defers the part of a sale's loss covered by homogeneous units within the window. */
   function antiAbuse(sale: Movement, rows: Sale[]) {
@@ -298,13 +323,14 @@ export function taxReport(
     const to = addMonths(sale.day, months);
     const sold = -sale.units;
     let missing = sold;
+    const holders: { d: Deferral; n: number }[] = [];
     // Before (or the same day): lots bought in the window still held after the sale.
     for (const l of queue(sale.isin)) {
       if (missing <= TOL) break;
       if (l.inherited || l.day < from) continue;
-      const n = Math.min(missing, l.units - (l.deferring ?? 0));
+      const n = Math.min(missing, l.units - l.deferUnits);
       if (n > TOL) {
-        l.deferring = (l.deferring ?? 0) + n;
+        holders.push({ d: l, n });
         missing -= n;
       }
     }
@@ -315,15 +341,24 @@ export function taxReport(
       const n = Math.min(missing, r.free);
       if (n > TOL) {
         r.free -= n;
+        holders.push({ d: r, n });
         missing -= n;
       }
     }
-    const part = Math.min(Math.max((sold - missing) / sold, 0), 1);
+    const covered = sold - missing;
+    const part = Math.min(Math.max(covered / sold, 0), 1);
     if (part <= TOL) return;
+    let deferred = 0;
     for (const f of rows) {
       if (!(f.result < 0)) continue;
       f.deferred = f.result * part;
       f.isDeferred = true;
+      deferred += f.deferred;
+    }
+    // The units that caused the deferral carry it until they are sold.
+    for (const { d, n } of holders) {
+      d.deferUnits += n;
+      d.deferLoss += (deferred * n) / covered;
     }
   }
 
@@ -332,14 +367,28 @@ export function taxReport(
     if (o.units > 0) {
       const g = groupOf.get(o);
       if (!g) {
-        enqueue(queue(o.isin), { day: o.day, units: o.units, price: o.amount / o.units });
+        const r = repurchaseOf.get(o);
+        enqueue(queue(o.isin), {
+          day: o.day,
+          units: o.units,
+          price: o.amount / o.units,
+          deferUnits: r?.deferUnits ?? 0,
+          deferLoss: r?.deferLoss ?? 0,
+        });
         continue;
       }
       // Incoming transfer: inherits the cost and purchase date of the lots that left.
       g.split ??= share(g);
       for (const l of g.split.get(o) ?? []) {
         if (l.n > TOL)
-          enqueue(queue(o.isin), { day: l.day ?? o.day, units: l.n, price: l.cost / l.n, inherited: true });
+          enqueue(queue(o.isin), {
+            day: l.day ?? o.day,
+            units: l.n,
+            price: l.cost / l.n,
+            inherited: true,
+            deferUnits: l.deferUnits,
+            deferLoss: l.deferLoss,
+          });
       }
       continue;
     }
@@ -364,6 +413,7 @@ export function taxReport(
         result: proceeds - t.cost,
         deferred: 0,
         isDeferred: false,
+        released: t.deferLoss,
         year: yearOf(o.day),
       };
     });
@@ -378,8 +428,11 @@ export function taxReport(
 
 export interface YearSummary {
   gains: number;
+  /** Losses that count, released ones included. */
   losses: number;
   deferred: number;
+  /** Losses deferred in earlier sales and released this year (≤ 0). */
+  released: number;
   net: number;
   sales: Sale[];
 }
@@ -390,7 +443,9 @@ export function yearSummary(report: TaxReport, year: number): YearSummary {
   let gains = 0;
   let losses = 0;
   let deferred = 0;
+  let released = 0;
   for (const v of sales) {
+    released += v.released;
     if (Number.isNaN(v.result)) continue;
     if (v.result >= 0) gains += v.result;
     else {
@@ -398,7 +453,8 @@ export function yearSummary(report: TaxReport, year: number): YearSummary {
       losses += v.result - v.deferred;
     }
   }
-  return { gains, losses, deferred, net: gains + losses, sales };
+  losses += released;
+  return { gains, losses, deferred, released, net: gains + losses, sales };
 }
 
 export const taxYears = (report: TaxReport): number[] =>

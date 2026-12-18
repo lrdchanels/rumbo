@@ -56,6 +56,7 @@ export const tax: View = {
             ${fig(t('tax.losses'), r.losses)}
             ${fig(t('tax.net'), r.net, t('tax.net.note'))}
             ${r.deferred ? fig(t('tax.deferred'), r.deferred, t('tax.deferred.note'), '') : ''}
+            ${r.released ? fig(t('tax.released'), r.released, t('tax.released.note'), '') : ''}
           </div>
           ${report.warnings.length ? html`<div class="tax-warnings">${report.warnings.map((w) => html`<p class="warning">${warningText(w)}</p>`)}</div>` : ''}
           <div class="t-tax"></div>
@@ -103,12 +104,19 @@ export const tax: View = {
             key: 'isDeferred',
             title: '',
             fmt: (v, s) =>
-              !v
-                ? ''
-                : Math.abs(s.deferred - s.result) < 0.005
+              v
+                ? Math.abs(s.deferred - s.result) < 0.005
                   ? t('tax.deferredAll')
-                  : t('tax.deferredPart', { amount: money(s.deferred) }),
-            csv: (v, s) => (v ? t('tax.deferredCsv', { amount: csvNumber(s.deferred, 2) }) : ''),
+                  : t('tax.deferredPart', { amount: money(s.deferred) })
+                : s.released
+                  ? t('tax.releasedRow', { amount: money(s.released) })
+                  : '',
+            csv: (v, s) =>
+              v
+                ? t('tax.deferredCsv', { amount: csvNumber(s.deferred, 2) })
+                : s.released
+                  ? t('tax.releasedCsv', { amount: csvNumber(s.released, 2) })
+                  : '',
           },
         ],
         r.sales,

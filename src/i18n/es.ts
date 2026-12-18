@@ -567,8 +567,12 @@ export const es = {
   'tax.net.note': 'lo que iría a la base del ahorro',
   'tax.deferred': 'Pérdidas aplazadas',
   'tax.deferred.note': 'tienes el mismo fondo comprado en el plazo',
+  'tax.released': 'Pérdidas recuperadas',
+  'tax.released.note': 'aplazadas antes; ya vendiste lo recomprado',
+  'tax.releasedRow': 'Recupera una pérdida aplazada ({amount})',
+  'tax.releasedCsv': 'Pérdida aplazada recuperada: {amount}',
   'tax.legal':
-    'Es una estimación para que no te pille por sorpresa. Lo que declaras es lo que comunica tu entidad en el informe fiscal anual y los datos fiscales de la Agencia Tributaria. Las pérdidas aplazadas por la norma antiaplicación (dos meses si el valor cotiza, como un ETF; un año en los fondos) se podrán usar cuando vendas las participaciones recompradas.',
+    'Es una estimación para que no te pille por sorpresa. Lo que declaras es lo que comunica tu entidad en el informe fiscal anual y los datos fiscales de la Agencia Tributaria. Las pérdidas aplazadas por la norma antiaplicación (dos meses si el valor cotiza, como un ETF; un año en los fondos) cuentan el año en que vendes las participaciones recompradas, y Rumbo las suma entonces.',
   'tax.col.sale': 'Venta',
   'tax.col.purchase': 'Compra',
   'tax.col.cost': 'Valor de adquisición',
