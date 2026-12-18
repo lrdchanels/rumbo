@@ -62,8 +62,10 @@ pub fn run() {
             files::pick_files,
             files::open_text,
             files::save_as,
+            files::save_bytes,
             yahoo::yahoo_history,
             yahoo::yahoo_search,
+            yahoo::yahoo_profile,
             history::history_csv,
         ])
         .setup(|app| {

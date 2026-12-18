@@ -69,6 +69,13 @@ test('the sample portfolio paints every view without errors and is never saved',
     await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible();
     await expect(page.locator('.view .chart svg, .view table').first()).toBeVisible();
   }
+  // What the views add from Yahoo's fund profiles (made up here) and this year's savings.
+  await nav.getByRole('link', { name: 'Resumen' }).click();
+  await expect(page.getByRole('heading', { name: 'En qué sectores está tu dinero' })).toBeVisible();
+  await nav.getByRole('link', { name: 'Fondos' }).click();
+  await expect(page.getByText(/Gastos de los fondos \(TER medio\)/)).toBeVisible();
+  await nav.getByRole('link', { name: 'Movimientos' }).click();
+  await expect(page.getByRole('heading', { name: /Tu ahorro en \d{4}/ })).toBeVisible();
 
   // Private mode hides money in the header.
   await page.getByRole('button', { name: 'Ocultar importes' }).click();
@@ -89,6 +96,8 @@ test('imports a statement, adds only what is new and keeps it after a reload', a
   await expect(page.getByText('Valor de tu cartera')).toBeVisible();
   // In the browser the quotes are made up: a real portfolio must say so.
   await expect(page.getByText('las cotizaciones son inventadas')).toBeVisible();
+  // …and nothing is made up about its funds: no TER and no sectors without Yahoo.
+  await expect(page.getByRole('heading', { name: 'En qué sectores está tu dinero' })).toHaveCount(0);
 
   await importStatement(page);
   await expect(page.getByText('El extracto no trae nada nuevo')).toBeVisible();
@@ -141,6 +150,8 @@ test('loads the files Rumbo 0.2 left behind', async ({ page }) => {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByText('Plan en banda')).toBeVisible();
+  // One old operation is not someone who contributes every month: no reminder to import.
+  await expect(page.getByText(/La última operación importada es del/)).toHaveCount(0);
   await page.goto('/#funds');
   await expect(page.locator('.sheet-head select')).toContainText('Mi fondo global');
 });
@@ -189,6 +200,21 @@ test('backup downloads a JSON file with the operations', async ({ page }) => {
   const backup = JSON.parse(Buffer.concat(text).toString('utf8'));
   expect(backup.docs.movimientos.value.movements).toHaveLength(2);
   expect(backup.docs.cache_precios).toBeUndefined();
+});
+
+test('the summary of the year downloads as a PDF', async ({ page }) => {
+  await page.getByRole('button', { name: 'Ver una cartera de ejemplo' }).click();
+  await page.goto('/#evolution');
+  const years = page.getByLabel('Año del resumen');
+  await expect(years).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Resumen del año (PDF)' }).click();
+  const file = await download;
+  const year = await years.inputValue();
+  expect(file.suggestedFilename()).toBe(`Rumbo-resumen-${year}.pdf`);
+  const bytes = Buffer.concat(await (await file.createReadStream()).toArray());
+  expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  await expect(page.getByText('Resumen guardado.')).toBeVisible();
 });
 
 test.describe('on a phone', () => {

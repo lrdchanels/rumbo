@@ -3,7 +3,9 @@
 // benchmark (heat map, in % or €), and the snowball.
 
 import { t } from '../i18n';
+import { reportYears } from '../lib/annual';
 import { day, dayOfMonth, yearOf } from '../lib/dates';
+import { errorMessage } from '../lib/errors';
 import {
   drawdown,
   drawdownStats,
@@ -14,6 +16,7 @@ import {
   sumByYear,
 } from '../lib/series';
 import type { Model } from '../model';
+import { saveAnnualReport } from '../report';
 import { store } from '../store';
 import {
   axisTooltip,
@@ -45,6 +48,7 @@ import {
   pp,
 } from '../ui/format';
 import { el, html } from '../ui/html';
+import { toast } from '../ui/toast';
 import type { View } from './types';
 
 type Period = 'year' | '1y' | '3y' | '5y' | 'all';
@@ -335,8 +339,17 @@ export const evolution: View = {
           <p class="sec-sub r-return"></p>
           <h3 class="sub">${t('evo.monthByMonth')}</h3>
           <div class="heat"></div>
+          <p class="report-row">
+            <select class="report-year" aria-label="${t('report.year')}">${reportYears(m.cal).map((y) => html`<option value="${y}">${y}</option>`)}</select>
+            <button class="btn small" data-do="report">${t('report.action')}</button>
+          </p>
         </section>`),
     );
+
+    root.querySelector('[data-do="report"]')!.addEventListener('click', () => {
+      const year = Number(root.querySelector<HTMLSelectElement>('.report-year')!.value);
+      saveAnnualReport(m, year).catch((e) => toast(errorMessage(e), 'error'));
+    });
 
     const paintReturns = () => {
       const euros = s.unit === '€';

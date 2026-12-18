@@ -3,6 +3,7 @@
 // add it here first, then to both implementations; the type checker keeps them in step.
 
 import type { QuoteSource } from '../lib/prices';
+import type { ProfileSource } from '../lib/profiles';
 
 /** Names of the JSON documents the app may store. Must match ALLOWED in src-tauri/src/storage.rs
  *  (a unit test checks it). Add a key in both places to persist a new document. */
@@ -82,8 +83,12 @@ export interface Platform {
   /* files chosen by the user; dialogs open in Rust, so the webview never handles paths */
   pickFiles(opts: { title?: string; filters: FileFilter[]; multiple?: boolean }): Promise<PickedFile[]>;
   openText(filter: FileFilter): Promise<string | null>;
-  /** Asks where to save and writes the text. Returns the path, or null if cancelled. */
-  saveAs(opts: { fileName: string; contents: string; filter: FileFilter }): Promise<string | null>;
+  /** Asks where to save and writes the text or bytes. Returns the path, or null if cancelled. */
+  saveAs(opts: {
+    fileName: string;
+    contents: string | Uint8Array<ArrayBuffer>;
+    filter: FileFilter;
+  }): Promise<string | null>;
 
   /* system */
   confirm(message: string, opts?: ConfirmOptions): Promise<boolean>;
@@ -92,7 +97,7 @@ export interface Platform {
   /** Yahoo Finance quotes, fetched from Rust (src-tauri/src/yahoo.rs). Network errors throw an
    *  AppError with kind 'offline' or 'rate_limited'; an unknown ticker resolves to null. In the
    *  browser, made-up series (lib/synthetic.ts). */
-  readonly quotes: QuoteSource;
+  readonly quotes: QuoteSource & { profile: ProfileSource };
   /** The quotes above are made up (browser build): figures of a real portfolio are not real. */
   readonly syntheticQuotes: boolean;
   /** Shiller's monthly CSV for the FIRE simulation (HISTORY_URL in lib/history.ts), as text. Network

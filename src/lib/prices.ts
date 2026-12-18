@@ -15,6 +15,7 @@
 import { type Day, day, iso } from './dates';
 import type { TradePrice } from './import';
 import { averageCost, type Movement, names, openIsins } from './movements';
+import type { FundProfile } from './profiles';
 import type { Calendar, Prices } from './series';
 
 export const DEAD_DAYS = 30; // no recent data with an open position → line discarded
@@ -50,9 +51,11 @@ export interface CacheMeta {
 export interface PriceCache {
   series: Record<string, DaySeries>;
   meta: Record<string, CacheMeta>;
+  /** Fund profiles (TER, sectors) per ticker, with the day they were fetched (lib/profiles.ts). */
+  profiles?: Record<string, FundProfile & { updated: Day }>;
 }
 
-export const emptyCache = (): PriceCache => ({ series: {}, meta: {} });
+export const emptyCache = (): PriceCache => ({ series: {}, meta: {}, profiles: {} });
 
 /** Joins two series: `next` wins and `prev` fills what is missing. */
 export function join(next: DaySeries, prev: DaySeries | null | undefined): DaySeries {

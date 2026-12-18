@@ -9,6 +9,7 @@ import { list, setLocale, t } from './i18n';
 import { today, yearOf } from './lib/dates';
 import { toAppError } from './lib/errors';
 import { addImported, importStatements, rowsFromBytes, StatementError } from './lib/import';
+import { oldStatement } from './lib/movements';
 import {
   computeModel,
   demoPortfolio,
@@ -20,6 +21,7 @@ import {
   nameOf,
 } from './model';
 import { platform, type Update } from './platform';
+import { saveAnnualReport } from './report';
 import { type Config, InvalidBackupError, NewerVersionError, store, THEMES } from './store';
 import { animateCharts, clearCharts } from './ui/charts';
 import { chip, icon, installSegmentedKeys } from './ui/components';
@@ -213,6 +215,12 @@ function paintWarnings() {
   if (m?.offline) {
     items.push(
       html`<p class="warning">${t('warn.offline')} <button class="link" data-action="prices.refresh">${t('warn.retry')}</button></p>`,
+    );
+  }
+  const last = store.demo ? null : oldStatement(store.movements.value.movements, today());
+  if (last !== null) {
+    items.push(
+      html`<p class="warning">${t('warn.oldStatement', { date: date(last) })} <button class="link" data-action="statements.import">${t('warn.importStatement')}</button></p>`,
     );
   }
   if (m && findView(app.route)?.data) {
@@ -623,6 +631,7 @@ function registerBuiltInCommands() {
   registerCommand({ id: 'inversis.open', run: () => platform.openUrl(INVERSIS_URL) });
   registerCommand({ id: 'settings.open', keys: 'mod+,', run: () => go('#settings') });
   registerCommand({ id: 'backup.export', keys: 'mod+s', run: exportBackup });
+  registerCommand({ id: 'report.annual', run: () => saveAnnualReport(app.model, yearOf(today())) });
   registerCommand({ id: 'backup.restore', run: restoreBackup });
   registerCommand({ id: 'data.reset', run: resetAll });
   registerCommand({ id: 'folder.data', run: () => platform.openDataFolder() });
@@ -665,6 +674,7 @@ async function buildMenu() {
           item('statements.import', t('menu.import'), 'mod+o'),
           item('prices.refresh', t('menu.refresh')),
           { separator: true },
+          item('report.annual', t('menu.annualReport')),
           item('backup.export', t('menu.backupExport'), 'mod+s'),
           item('backup.restore', t('menu.backupRestore')),
           { separator: true },

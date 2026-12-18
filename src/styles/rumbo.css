@@ -406,6 +406,28 @@ a.btn {
   color: var(--text-3);
   white-space: nowrap;
 }
+/* Savings pace in Movements: a bar towards the yearly target, the expected point marked. */
+.pace-track {
+  margin: 12px 0 8px;
+}
+.pace-track .w-fill.behind {
+  background: var(--down);
+}
+/* Sectors in the summary: name, bar (scaled to the largest), share and euros. */
+.sector-list {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 3fr) auto auto;
+  column-gap: 16px;
+  margin-top: 10px;
+}
+.sector-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+}
 .rb-notes {
   margin: 0 0 12px;
   padding-left: 18px;

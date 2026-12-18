@@ -154,19 +154,13 @@ pub async fn open_text(app: AppHandle, filter: Filter) -> Result<Option<String>>
         .map_err(|e| AppError::Tauri(format!("{f} is not UTF-8 text: {e}")))
 }
 
-/// Save dialog and write → the chosen path, or None if cancelled.
-#[tauri::command]
-pub async fn save_as(
-    app: AppHandle,
-    file_name: String,
-    contents: String,
-    filter: Filter,
-) -> Result<Option<String>> {
+/// Save dialog and write of `bytes` → the chosen path, or None if cancelled.
+fn save_chosen(app: &AppHandle, file_name: String, filter: &Filter, bytes: &[u8]) -> Result<Option<String>> {
     let Some(f) = app
         .dialog()
         .file()
         .set_file_name(file_name)
-        .add_filter(&filter.name, &exts(&filter))
+        .add_filter(&filter.name, &exts(filter))
         .blocking_save_file()
     else {
         return Ok(None);
@@ -177,10 +171,33 @@ pub async fn save_as(
         .fs()
         .open(f.clone(), opts)
         .map_err(|e| io_error("Cannot write", &f, e))?;
-    file.write_all(contents.as_bytes())
+    file.write_all(bytes)
         .and_then(|()| file.sync_all())
         .map_err(|e| io_error("Cannot write", &f, e))?;
     Ok(Some(f.to_string()))
+}
+
+/// Save dialog and write of a text → the chosen path, or None if cancelled.
+#[tauri::command]
+pub async fn save_as(
+    app: AppHandle,
+    file_name: String,
+    contents: String,
+    filter: Filter,
+) -> Result<Option<String>> {
+    save_chosen(&app, file_name, &filter, contents.as_bytes())
+}
+
+/// Save dialog and write of bytes (the PDF summary) → the chosen path, or None if cancelled. Plain
+/// JSON arguments: the files are small, and every IPC path (Android's included) carries them.
+#[tauri::command]
+pub async fn save_bytes(
+    app: AppHandle,
+    file_name: String,
+    contents: Vec<u8>,
+    filter: Filter,
+) -> Result<Option<String>> {
+    save_chosen(&app, file_name, &filter, &contents)
 }
 
 #[cfg(test)]

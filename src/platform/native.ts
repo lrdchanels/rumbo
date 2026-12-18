@@ -45,7 +45,8 @@ export const native: Platform = {
     return invoke<string | null>('open_text', { filter });
   },
   saveAs({ fileName, contents, filter }) {
-    return invoke<string | null>('save_as', { fileName, contents, filter });
+    if (typeof contents === 'string') return invoke<string | null>('save_as', { fileName, contents, filter });
+    return invoke<string | null>('save_bytes', { fileName, contents: Array.from(contents), filter });
   },
 
   async confirm(message, { title, okLabel, cancelLabel, danger = false } = {}) {
@@ -70,6 +71,9 @@ export const native: Platform = {
     },
     search(q) {
       return invoke('yahoo_search', { q });
+    },
+    profile(ticker) {
+      return invoke('yahoo_profile', { ticker });
     },
   },
   fetchHistory() {

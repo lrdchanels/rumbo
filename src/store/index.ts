@@ -221,7 +221,8 @@ export const priceCache = new Doc<PriceCache>({
       (s) => Array.isArray(s?.d) && Array.isArray(s.v) && s.d.length === s.v.length,
     ) &&
     typeof c.meta === 'object' &&
-    c.meta !== null,
+    c.meta !== null &&
+    (c.profiles === undefined || (typeof c.profiles === 'object' && c.profiles !== null)),
 });
 
 /* ---------- historical record (FIRE) ---------- */

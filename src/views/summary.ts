@@ -1,9 +1,10 @@
 // Summary: a map of the portfolio (treemap by group, colour = return in the period) and a waterfall
 // of what moved its value in that same period.
 
-import { t } from '../i18n';
+import { list, t } from '../i18n';
 import { day, yearOf } from '../lib/dates';
 import { OUTSIDE_PLAN } from '../lib/plan';
+import { sectorExposure } from '../lib/profiles';
 import { contribution, periodReturns } from '../lib/series';
 import type { Model } from '../model';
 import { type ChartOption, chart, colors, itemRects, mix, underWhite, valueAxis } from '../ui/charts';
@@ -110,6 +111,28 @@ const labelFor = (fit: Fit, width?: number) => {
   };
 };
 
+/** Split of the money by sector (Yahoo's profiles); null when no fund has sector data. */
+function sectorsBlock(m: Model): HTMLElement | null {
+  const e = sectorExposure(m.pos, m.profiles);
+  if (!e.sectors.length) return null;
+  const top = e.sectors[0]!.share;
+  const unknown = e.unknownFunds.map((i) => fundName(m.pos.find((p) => p.isin === i)?.name ?? i));
+  return el(html`
+    <section class="block">
+      ${section(t('summary.sectors.title'), t('summary.sectors.sub'))}
+      <div class="sector-list">${e.sectors.map(
+        (s) => html`
+          <div class="sector-row">
+            <span class="w-name">${t(`sector.${s.sector}`)}</span>
+            <span class="w-track"><i class="w-fill" style="width:${(s.share / top) * 100}%"></i></span>
+            <span class="w-now">${percent(s.share)}</span>
+            <span class="w-of">${money0(s.value)}</span>
+          </div>`,
+      )}</div>
+      ${unknown.length ? html`<p class="note">${t('summary.sectors.unknown', { funds: list(unknown), amount: money0(e.unknown) })}</p>` : ''}
+    </section>`);
+}
+
 export const summary: View = {
   id: 'summary',
   title: 'nav.summary',
@@ -162,6 +185,8 @@ export const summary: View = {
           <div class="chart g-waterfall"></div>
         </section>`),
     );
+    const sectors = sectorsBlock(m);
+    if (sectors) root.append(sectors);
 
     root.querySelector('[data-seg="period"]')!.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLElement>('[data-value]');

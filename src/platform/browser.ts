@@ -83,6 +83,11 @@ export const browser: Platform = {
     async search() {
       return [];
     },
+    // No Yahoo here: a made-up TER for a real fund would read as a fact (the sample portfolio has
+    // its own made-up profiles, in model.ts).
+    async profile() {
+      return null;
+    },
   },
   async fetchHistory() {
     let r: Response;

@@ -5,6 +5,7 @@ import { t } from '../i18n';
 import { type ClosedFund, dailyAverageCost, type Position } from '../lib/fifo';
 import { irr } from '../lib/irr';
 import type { Movement } from '../lib/movements';
+import { portfolioCost } from '../lib/profiles';
 import type { Model } from '../model';
 import { chart, colors, legend, MS_DAY, points, timeAxis, valueAxis } from '../ui/charts';
 import { chip, section } from '../ui/components';
@@ -51,9 +52,19 @@ export const funds: View = {
 
     /* ---------- positions ---------- */
     const navDay = new Map(m.resolved.map((r) => [r.isin, r.lastData]));
-    type PosRow = Position & { navDay: number | null };
+    type PosRow = Position & { navDay: number | null; ter: number | null };
+    const cost = portfolioCost(m.pos, m.profiles);
+    // The average only over the funds whose TER Yahoo publishes; with none, only that it is missing.
+    const known = cost.missing.length < m.pos.length;
+    const missing = cost.missing.length
+      ? t('funds.cost.missing', { funds: t('count.funds', { count: cost.missing.length }) })
+      : '';
+    const costLine =
+      m.pos.length && m.profiles.size
+        ? html`<p class="note cost-line">${known ? `${t('funds.cost', { ter: percent(cost.ter, 2), yearly: money0(cost.yearly) })} ` : ''}${missing}</p>`
+        : '';
     const posBox = el(
-      html`<section class="block">${section(t('funds.open.title'), t('funds.open.sub'))}</section>`,
+      html`<section class="block">${section(t('funds.open.title'), t('funds.open.sub'))}${costLine}</section>`,
     );
     root.append(posBox);
     posBox.append(
@@ -98,9 +109,20 @@ export const funds: View = {
             cellClass: (r) => signClass(r.ret ?? 0),
           },
           { key: 'weight', title: t('col.weight'), num: true, fmt: (v) => percent(v as number) },
+          {
+            key: 'ter',
+            title: t('col.ter'),
+            num: true,
+            minor: true,
+            fmt: (v) => percent(v as number | null, 2),
+          },
           { key: 'days', title: t('col.days'), num: true, minor: true, fmt: (v) => number(v as number, 0) },
         ],
-        m.pos.map((p) => ({ ...p, navDay: navDay.get(p.isin) ?? null })),
+        m.pos.map((p) => ({
+          ...p,
+          navDay: navDay.get(p.isin) ?? null,
+          ter: m.profiles.get(p.isin)?.ter ?? null,
+        })),
         { exportAs: t('funds.open.csv'), onRowClick: (r) => pick(r.isin), empty: t('summary.noPositions') },
       ),
     );

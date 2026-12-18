@@ -43,6 +43,7 @@ src/
   app.ts             shell: sidebar, hash router, header figures, warnings, bands (update, sample
                      portfolio), import, price loading, preferences, native menu, commands
   model.ts           computeModel(): everything the views paint; loadPrices(); demoPortfolio()
+  report.ts          the PDF summary of a year: lib/annual → ui/annual-pdf (jsPDF, lazy) → saveAs
   app.config.ts      app identity (id, name, repo)
   commands.ts        command registry: id → run(), optional keyboard shortcut
   platform/          THE ONLY DOOR TO THE SYSTEM
@@ -61,10 +62,12 @@ src/
     components.ts    icons, section, chip, field, fieldGroup, toggle, segmented, emptyState
     table.ts         sortable table + CSV export
     charts.ts        ECharts (tree-shaken, SVG, theme colours from CSS vars)
+    annual-pdf.ts    one A4 page with jsPDF; colours from the --paper-* tokens (light in any theme)
     toast.ts         status messages
     crash.ts         global error screen
   lib/               pure, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC) and
                      the calculations: movements, fifo, series, irr, plan, tax, import, prices,
+                     profiles (TER and sectors from Yahoo, cached a month), annual (a year's figures),
                      fire (FIRE goal and its yearly withdrawal), history (Shiller CSV → yearly US returns,
                      and the checks a download must pass), history-data (the bundled record,
                      generated), synthetic (made-up quotes for the sample portfolio and the browser)
@@ -76,12 +79,14 @@ src-tauri/src/
   lib.rs             run(): plugins (desktop-only ones under #[cfg(desktop)]) + generate_handler!
                      (every command listed here); mobile_entry_point for Android
   storage.rs         JSON documents in app_data_dir, whitelist ALLOWED, atomic + serialised writes
-  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as; MAX_FILE_BYTES;
+  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as, save_bytes (small
+                     binary files: the PDF summary); MAX_FILE_BYTES;
                      reads/writes through tauri-plugin-fs so Android content:// URIs work
 src-tauri/capabilities/  default.json (every platform) + desktop.json (platforms: desktop only)
 src-tauri/gen/android/   Android Studio project from `tauri android init` (committed); release
                      signing from keystore.properties (never committed, see docs/release.md)
-  yahoo.rs           yahoo_history / yahoo_search: browser UA, cookie + crumb retry on 401/403/429,
+  yahoo.rs           yahoo_history / yahoo_search / yahoo_profile (TER, sectors): browser UA,
+                     cookie + crumb retry on 401/403/429,
                      ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
   history.rs         history_csv: GET of one fixed URL (Shiller CSV), no redirects, size cap
   error.rs           AppError → { kind, message } for the frontend

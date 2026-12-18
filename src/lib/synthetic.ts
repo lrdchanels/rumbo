@@ -1,9 +1,10 @@
-// Made-up but stable quote series, for the sample portfolio and for the browser build (which has
-// no Yahoo). A seeded random walk that always starts on the same day, so a piece requested from
-// another date matches what is already cached.
+// Made-up but stable quote series, for the sample portfolio and for the browser build (which has no
+// Yahoo), and fund profiles for the sample portfolio only. The quotes are a seeded random walk that
+// always starts on the same day, so a piece requested from another date matches what is cached.
 
 import type { Day } from './dates';
 import type { Quote } from './prices';
+import { type FundProfile, SECTORS } from './profiles';
 
 const ORIGIN: Day = 14_610; // 2010-01-01
 
@@ -25,4 +26,16 @@ export function syntheticSeries(ticker: string, from: Day, to: Day): Quote {
     }
   }
   return { d, v, currency: 'EUR' };
+}
+
+/** A made-up profile: a TER between 0.10 % and 0.40 % and weights over every sector. */
+export function syntheticProfile(ticker: string): FundProfile {
+  const h = [...ticker].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const weights = SECTORS.map((_, i) => 1 + ((h >>> i) % 7) * (i < 3 ? 3 : 1));
+  const sum = weights.reduce((a, w) => a + w, 0);
+  return {
+    ter: 0.001 + (h % 31) / 10_000,
+    sectors: SECTORS.map((k, i) => [k, +(weights[i]! / sum).toFixed(4)]),
+    equity: 1,
+  };
 }

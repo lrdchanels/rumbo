@@ -31,6 +31,14 @@
   --warn: #8f6410;
   --warn-bg: #fbf3e0;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 8px 24px rgb(0 0 0 / 0.1);
+
+  /* Paper (the PDF summary): always the light palette, whatever the theme. Hex only (jsPDF). */
+  --paper-text: #1f2124;
+  --paper-text-2: #5c6068;
+  --paper-line: #e4e4e1;
+  --paper-accent: #2f5fd0;
+  --paper-up: #1a7f52;
+  --paper-down: #c2412f;
 }
 
 @media (prefers-color-scheme: dark) {
