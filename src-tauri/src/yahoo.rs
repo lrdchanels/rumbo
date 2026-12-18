@@ -1,4 +1,4 @@
-//! Yahoo Finance quotes: daily close history and symbol search.
+//! Yahoo Finance: daily close history, symbol search and fund profiles (TER and sectors).
 //!
 //! Requested from Rust (not from the webview) because Yahoo does not accept cross-origin requests.
 //! A browser User-Agent is usually enough; if Yahoo answers 401/403/429 the cookie and «crumb» are
@@ -74,6 +74,15 @@ pub struct Symbol {
     pub exchange: String,
 }
 
+/// What a fund costs and what it holds, from quoteSummary.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Profile {
+    /// Ongoing charges (TER) as a fraction; None when Yahoo does not publish it.
+    pub ter: Option<f64>,
+    /// Weight of each sector in the equity part, as Yahoo names them (`technology`…), fractions.
+    pub sectors: Vec<(String, f64)>,
+}
+
 /// Percent-encodes a ticker for the URL (`EURUSD=X`, `^GSPC`...).
 pub fn encode(s: &str) -> String {
     s.bytes()
@@ -145,6 +154,39 @@ pub fn parse_search(json: &Value) -> Vec<Symbol> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// A number of quoteSummary, which comes as `{ "raw": 0.0018, "fmt": "0.18%" }`.
+fn raw(v: Option<&Value>) -> Option<f64> {
+    v.and_then(|x| x.get("raw")).and_then(Value::as_f64).filter(|x| x.is_finite())
+}
+
+/// /v10/finance/quoteSummary response (modules fundProfile, topHoldings, defaultKeyStatistics) →
+/// profile. None when it holds neither a TER nor sectors.
+pub fn parse_profile(json: &Value) -> Option<Profile> {
+    let r = json.pointer("/quoteSummary/result/0")?;
+    let ter = raw(r.pointer("/fundProfile/feesExpensesInvestment/annualReportExpenseRatio"))
+        .or_else(|| raw(r.pointer("/defaultKeyStatistics/annualReportExpenseRatio")))
+        .filter(|t| *t >= 0.0 && *t < 0.1);
+    let sectors: Vec<(String, f64)> = r
+        .pointer("/topHoldings/sectorWeightings")
+        .and_then(Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(Value::as_object)
+                .flat_map(|o| o.iter())
+                .filter_map(|(k, v)| raw(Some(v)).filter(|w| *w > 0.0).map(|w| (k.clone(), w)))
+                .collect()
+        })
+        .unwrap_or_default();
+    (ter.is_some() || !sectors.is_empty()).then_some(Profile { ter, sectors })
+}
+
+pub fn profile_url(ticker: &str) -> String {
+    format!(
+        "https://query2.finance.yahoo.com/v10/finance/quoteSummary/{}?modules=fundProfile,topHoldings,defaultKeyStatistics",
+        encode(ticker)
+    )
 }
 
 pub fn history_url(ticker: &str, from: i64, now: i64) -> String {
@@ -248,6 +290,12 @@ pub async fn yahoo_search(state: tauri::State<'_, Yahoo>, q: String) -> Result<V
         .unwrap_or_default())
 }
 
+/// TER and sectors of a fund or ETF.
+#[tauri::command]
+pub async fn yahoo_profile(state: tauri::State<'_, Yahoo>, ticker: String) -> Result<Option<Profile>> {
+    Ok(state.get(&profile_url(&ticker)).await?.as_ref().and_then(parse_profile))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -286,6 +334,27 @@ mod tests {
     }
 
     #[test]
+    fn parses_profile() {
+        let j = json!({"quoteSummary": {"result": [{
+            "fundProfile": {"feesExpensesInvestment": {"annualReportExpenseRatio": {"raw": 0.0018, "fmt": "0.18%"}}},
+            "topHoldings": {"sectorWeightings": [
+                {"technology": {"raw": 0.32, "fmt": "32%"}},
+                {"realestate": {"raw": 0.0, "fmt": "0%"}},
+                {"healthcare": {"raw": 0.09}}
+            ]}
+        }]}});
+        let p = parse_profile(&j).unwrap();
+        assert_eq!(p.ter, Some(0.0018));
+        assert_eq!(p.sectors, vec![("technology".into(), 0.32), ("healthcare".into(), 0.09)]);
+        // The TER of an ETF can come in the key statistics; an absurd one is ignored.
+        let etf = json!({"quoteSummary": {"result": [{"defaultKeyStatistics": {"annualReportExpenseRatio": {"raw": 0.0012}}}]}});
+        assert_eq!(parse_profile(&etf).unwrap().ter, Some(0.0012));
+        let bad = json!({"quoteSummary": {"result": [{"fundProfile": {"feesExpensesInvestment": {"annualReportExpenseRatio": {"raw": 1.8}}}}]}});
+        assert!(parse_profile(&bad).is_none());
+        assert!(parse_profile(&json!({"quoteSummary": {"result": null}})).is_none());
+    }
+
+    #[test]
     fn encodes_tickers() {
         assert_eq!(encode("EURUSD=X"), "EURUSD%3DX");
         assert_eq!(encode("^GSPC"), "%5EGSPC");
@@ -298,6 +367,7 @@ mod tests {
         let u = |s: &str| Url::parse(s).unwrap();
         assert!(is_allowed(&u(&history_url("EURUSD=X", 20000, 1_735_000_000))));
         assert!(is_allowed(&u(&search_url("IE00B03HD191"))));
+        assert!(is_allowed(&u(&profile_url("0P00000WLG.F"))));
         assert!(history_url("x", -5, 0).contains("period1=0&"));
         assert!(!is_allowed(&u("http://query2.finance.yahoo.com/")));
         assert!(!is_allowed(&u("https://evil.example/")));

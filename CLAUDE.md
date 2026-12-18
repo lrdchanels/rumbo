@@ -64,7 +64,8 @@ src/
     toast.ts         status messages
     crash.ts         global error screen
   lib/               pure, no DOM: dates (integer day numbers), csv, errors, pack (binary IPC) and
-                     the calculations: movements, fifo, series, irr, plan, tax, import, prices,
+                     the calculations: movements, fifo, series, irr, plan, tax, import, prices, profiles (TER and
+                     sectors from Yahoo, cached a month),
                      fire (FIRE goal and its yearly withdrawal), history (Shiller CSV → yearly US returns,
                      and the checks a download must pass), history-data (the bundled record,
                      generated), synthetic (made-up quotes for the sample portfolio and the browser)
@@ -81,7 +82,7 @@ src-tauri/src/
 src-tauri/capabilities/  default.json (every platform) + desktop.json (platforms: desktop only)
 src-tauri/gen/android/   Android Studio project from `tauri android init` (committed); release
                      signing from keystore.properties (never committed, see docs/release.md)
-  yahoo.rs           yahoo_history / yahoo_search: browser UA, cookie + crumb retry on 401/403/429,
+  yahoo.rs           yahoo_history / yahoo_search / yahoo_profile (TER, sectors): browser UA, cookie + crumb retry on 401/403/429,
                      ALLOWED_HOSTS (HTTPS only, redirects too), MAX_RESPONSE_BYTES
   history.rs         history_csv: GET of one fixed URL (Shiller CSV), no redirects, size cap
   error.rs           AppError → { kind, message } for the frontend

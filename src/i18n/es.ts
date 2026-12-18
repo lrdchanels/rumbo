@@ -184,6 +184,9 @@ export const es = {
 
   'warn.offline': 'No se ha podido conectar con Yahoo Finance: los precios son los últimos guardados.',
   'warn.retry': 'Reintentar',
+  'warn.oldStatement':
+    'La última operación importada es del {date}: importa el extracto de las últimas semanas para tener la cartera al día.',
+  'warn.importStatement': 'Importar extracto',
   'warn.setTicker': 'Poner el ticker',
   'warn.manual': 'Sin cotización en Yahoo, valorados con el precio de tu última operación: {funds}.',
   'warn.cost': 'Sin cotización en Yahoo, valorados a su coste: {funds}.',
@@ -265,6 +268,20 @@ export const es = {
   'summary.map.sub':
     'Cada rectángulo es un fondo: el tamaño es lo que pesa y el color, cómo le ha ido en el periodo.',
   'summary.noPositions': 'No tienes posiciones abiertas.',
+  'summary.sectors.title': 'En qué sectores está tu dinero',
+  'summary.sectors.sub': 'La parte en acciones de tus fondos, según Yahoo Finance.',
+  'summary.sectors.unknown': 'Sin datos de sectores: {funds} ({amount}).',
+  'sector.technology': 'Tecnología',
+  'sector.financial_services': 'Servicios financieros',
+  'sector.industrials': 'Industria',
+  'sector.healthcare': 'Salud',
+  'sector.consumer_cyclical': 'Consumo cíclico',
+  'sector.communication_services': 'Comunicaciones',
+  'sector.consumer_defensive': 'Consumo defensivo',
+  'sector.energy': 'Energía',
+  'sector.basic_materials': 'Materiales',
+  'sector.utilities': 'Servicios públicos',
+  'sector.realestate': 'Inmobiliario',
   'summary.waterfall.title': 'Qué ha movido tu cartera',
   'summary.portfolio': 'Cartera',
   'summary.map.hidden': 'No caben enteros en el mapa: {funds}.',
@@ -444,6 +461,9 @@ export const es = {
   'evo.snow.contrib': 'Lo que aportas (media 12 meses)',
 
   'funds.open.title': 'Posiciones abiertas',
+  'funds.cost': 'Gastos de los fondos (TER medio): {ter}, unos {yearly} al año con el valor de hoy.',
+  'funds.cost.missing': 'Yahoo no publica el TER de {funds}.',
+  'col.ter': 'TER',
   'funds.open.sub':
     'Invertido es el coste FIFO de las participaciones que aún tienes. Fecha VL es el día del último precio publicado, que suele ir uno o dos días por detrás de MyInvestor.',
   'funds.open.csv': 'posiciones.csv',

@@ -71,6 +71,9 @@ export const native: Platform = {
     search(q) {
       return invoke('yahoo_search', { q });
     },
+    profile(ticker) {
+      return invoke('yahoo_profile', { ticker });
+    },
   },
   fetchHistory() {
     return invoke('history_csv');

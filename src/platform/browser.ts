@@ -6,7 +6,7 @@ import { APP } from '../app.config';
 import { t } from '../i18n';
 import { today } from '../lib/dates';
 import { HISTORY_URL } from '../lib/history';
-import { syntheticSeries } from '../lib/synthetic';
+import { syntheticProfile, syntheticSeries } from '../lib/synthetic';
 import type { Platform } from './types';
 
 const prefix = `${APP.id}:`;
@@ -82,6 +82,9 @@ export const browser: Platform = {
     },
     async search() {
       return [];
+    },
+    async profile(ticker) {
+      return syntheticProfile(ticker);
     },
   },
   async fetchHistory() {

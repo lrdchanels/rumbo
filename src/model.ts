@@ -24,8 +24,9 @@ import {
   type QuoteSource,
   type Resolved,
 } from './lib/prices';
+import { type FundProfile, loadProfiles, type ProfileSource } from './lib/profiles';
 import * as S from './lib/series';
-import { syntheticSeries } from './lib/synthetic';
+import { syntheticProfile, syntheticSeries } from './lib/synthetic';
 import { type TaxReport, taxReport } from './lib/tax';
 import { platform } from './platform';
 import { type Config, configDefaults, store } from './store';
@@ -60,6 +61,7 @@ const demoQuotes: QuoteSource = {
     return [];
   },
 };
+const demoProfile: ProfileSource = async (ticker) => syntheticProfile(ticker);
 
 /** Quote source that counts requests and network failures, to tell the user when offline. */
 function countingQuotes() {
@@ -89,6 +91,8 @@ export interface LoadedPrices {
   unquoted: string[];
   complete: boolean;
   bench: Float64Array | null;
+  /** TER and sectors of the open funds priced from Yahoo. */
+  profiles: Map<string, FundProfile>;
   requests: number;
   /** The network error when every request failed (no connection), else null. */
   offline: unknown;
@@ -134,10 +138,16 @@ export async function loadPrices({
         }).catch(() => null)
       : null,
   ]);
+  const profiles = await loadProfiles(r.resolved, cache, store.demo ? demoProfile : platform.quotes.profile, {
+    today: now,
+    force,
+    cacheOnly,
+  });
   if (!cacheOnly) await store.saveCache();
   return {
     ...r,
     bench,
+    profiles,
     requests: yahoo.requests,
     offline: yahoo.requests > 0 && yahoo.errors === yahoo.requests ? yahoo.lastError : null,
   };
@@ -183,6 +193,7 @@ export interface Model {
   today: Day;
   prices: S.Prices;
   resolved: Resolved[];
+  profiles: Map<string, FundProfile>;
   unquoted: string[];
   /** Open funds whose Yahoo line stopped publishing. */
   stale: Resolved[];
@@ -309,6 +320,7 @@ export function computeModel(r: LoadedPrices): Model {
     today: now,
     prices,
     resolved: r.resolved,
+    profiles: r.profiles,
     unquoted: r.unquoted,
     stale,
     negative,

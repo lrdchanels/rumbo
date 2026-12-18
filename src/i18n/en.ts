@@ -179,6 +179,9 @@ export const en: Messages = {
 
   'warn.offline': 'Could not connect to Yahoo Finance: prices are the last ones saved.',
   'warn.retry': 'Retry',
+  'warn.oldStatement':
+    'The last imported operation is from {date}: import the statement of the last few weeks to keep the portfolio up to date.',
+  'warn.importStatement': 'Import statement',
   'warn.setTicker': 'Set the ticker',
   'warn.manual': 'No Yahoo quote, valued at the price of your last operation: {funds}.',
   'warn.cost': 'No Yahoo quote, valued at cost: {funds}.',
@@ -260,6 +263,20 @@ export const en: Messages = {
   'summary.map.sub':
     'Each rectangle is a fund: its size is its weight and its colour how it did in the period.',
   'summary.noPositions': 'You have no open positions.',
+  'summary.sectors.title': 'Which sectors your money is in',
+  'summary.sectors.sub': 'The equity part of your funds, according to Yahoo Finance.',
+  'summary.sectors.unknown': 'No sector data: {funds} ({amount}).',
+  'sector.technology': 'Technology',
+  'sector.financial_services': 'Financial services',
+  'sector.industrials': 'Industrials',
+  'sector.healthcare': 'Healthcare',
+  'sector.consumer_cyclical': 'Consumer cyclical',
+  'sector.communication_services': 'Communication services',
+  'sector.consumer_defensive': 'Consumer defensive',
+  'sector.energy': 'Energy',
+  'sector.basic_materials': 'Basic materials',
+  'sector.utilities': 'Utilities',
+  'sector.realestate': 'Real estate',
   'summary.waterfall.title': 'What moved your portfolio',
   'summary.portfolio': 'Portfolio',
   'summary.map.hidden': 'Too small to read on the map: {funds}.',
@@ -442,6 +459,9 @@ export const en: Messages = {
   'evo.snow.contrib': 'What you contribute (12-month average)',
 
   'funds.open.title': 'Open positions',
+  'funds.cost': "Fund charges (average TER): {ter}, about {yearly} a year at today's value.",
+  'funds.cost.missing': 'Yahoo does not publish the TER of {funds}.',
+  'col.ter': 'TER',
   'funds.open.sub':
     'Invested is the FIFO cost of the units you still hold. NAV date is the day of the last published price, usually one or two days behind MyInvestor.',
   'funds.open.csv': 'positions.csv',
