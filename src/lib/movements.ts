@@ -2,7 +2,7 @@
 // `transfer` marks moves between funds of the same portfolio (money that neither comes in nor
 // goes out).
 
-import { type Day, parseDate } from './dates';
+import { type Day, monthKey, parseDate } from './dates';
 
 export const TOL = 1e-6;
 
@@ -96,4 +96,21 @@ export function averageCost(mov: readonly Movement[], isin: string): number {
  *  cannot sell what you do not have yet). */
 export function fifoOrder<T extends { day: Day; units: number }>(ops: readonly T[]): T[] {
   return [...ops].sort((a, b) => a.day - b.day || Number(a.units < 0) - Number(b.units < 0));
+}
+
+/** Days after the last operation when a statement counts as old. */
+export const OLD_STATEMENT_DAYS = 35;
+
+/**
+ * Day of the last imported operation when a newer statement is surely missing: it is more than
+ * OLD_STATEMENT_DAYS old and the user contributes every month (buys in each of the three months up
+ * to it). Null otherwise, so someone who only holds is never asked.
+ */
+export function oldStatement(mov: readonly Movement[], today: Day): Day | null {
+  if (!mov.length) return null;
+  const last = mov.reduce((max, o) => Math.max(max, o.day), mov[0]!.day);
+  if (today - last <= OLD_STATEMENT_DAYS) return null;
+  const bought = new Set(mov.filter((o) => o.amount > 0 && !o.transfer).map((o) => monthKey(o.day)));
+  const k = monthKey(last);
+  return bought.has(k) && bought.has(k - 1) && bought.has(k - 2) ? last : null;
 }

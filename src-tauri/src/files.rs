@@ -188,36 +188,16 @@ pub async fn save_as(
     save_chosen(&app, file_name, &filter, contents.as_bytes())
 }
 
-/// File name and filter of a `save_bytes` call, from its headers: `x-file-name` (percent-encoded),
-/// `x-filter-name` and `x-filter-ext` (extensions separated by commas).
-pub fn save_headers(header: impl Fn(&str) -> Option<String>) -> Result<(String, Filter)> {
-    let get = |k: &str| header(k).ok_or_else(|| AppError::NotAllowed(format!("missing header {k}")));
-    let name = percent_decode(&get("x-file-name")?);
-    let filter = Filter {
-        name: percent_decode(&get("x-filter-name")?),
-        extensions: get("x-filter-ext")?
-            .split(',')
-            .map(str::trim)
-            .filter(|e| !e.is_empty())
-            .map(String::from)
-            .collect(),
-    };
-    if name.is_empty() || filter.extensions.is_empty() {
-        return Err(AppError::NotAllowed("empty file name or filter".into()));
-    }
-    Ok((name, filter))
-}
-
-/// Save dialog and write of the raw request body (a PDF…), so bytes do not cross the IPC as a JSON
-/// array of numbers. The name and filter travel in headers (`save_headers`).
+/// Save dialog and write of bytes (the PDF summary) → the chosen path, or None if cancelled. Plain
+/// JSON arguments: the files are small, and every IPC path (Android's included) carries them.
 #[tauri::command]
-pub async fn save_bytes(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Option<String>> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err(AppError::NotAllowed("save_bytes expects a raw body".into()));
-    };
-    let headers = request.headers();
-    let (name, filter) = save_headers(|k| headers.get(k).and_then(|v| v.to_str().ok()).map(String::from))?;
-    save_chosen(&app, name, &filter, bytes)
+pub async fn save_bytes(
+    app: AppHandle,
+    file_name: String,
+    contents: Vec<u8>,
+    filter: Filter,
+) -> Result<Option<String>> {
+    save_chosen(&app, file_name, &filter, &contents)
 }
 
 #[cfg(test)]
@@ -232,26 +212,6 @@ mod tests {
         want.extend_from_slice("añ.csv".as_bytes());
         want.extend_from_slice(&[2, 0, 0, 0, 1, 2, 1, 0, 0, 0, b'b', 0, 0, 0, 0]);
         assert_eq!(out, want);
-    }
-
-    #[test]
-    fn reads_save_headers() {
-        let h = |k: &str| {
-            match k {
-                "x-file-name" => Some("Rumbo-resumen-2026%20(a%C3%B1o).pdf"),
-                "x-filter-name" => Some("PDF"),
-                "x-filter-ext" => Some("pdf, "),
-                _ => None,
-            }
-            .map(String::from)
-        };
-        let (name, filter) = save_headers(h).unwrap();
-        assert_eq!(name, "Rumbo-resumen-2026 (año).pdf");
-        assert_eq!(filter.name, "PDF");
-        assert_eq!(filter.extensions, vec!["pdf"]);
-        assert!(save_headers(|_| None).is_err());
-        assert!(save_headers(|k| (k != "x-filter-ext").then(|| "x".to_string())).is_err());
-        assert!(save_headers(|k| Some(if k == "x-filter-ext" { "" } else { "x" }.to_string())).is_err());
     }
 
     #[test]

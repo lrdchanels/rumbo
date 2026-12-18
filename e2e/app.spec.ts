@@ -148,8 +148,8 @@ test('loads the files Rumbo 0.2 left behind', async ({ page }) => {
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByText('Plan en banda')).toBeVisible();
-  // The only operation is old: the header asks for a newer statement.
-  await expect(page.getByText(/La última operación importada es del/)).toBeVisible();
+  // One old operation is not someone who contributes every month: no reminder to import.
+  await expect(page.getByText(/La última operación importada es del/)).toHaveCount(0);
   await page.goto('/#funds');
   await expect(page.locator('.sheet-head select')).toContainText('Mi fondo global');
 });

@@ -36,5 +36,6 @@ export function syntheticProfile(ticker: string): FundProfile {
   return {
     ter: 0.001 + (h % 31) / 10_000,
     sectors: SECTORS.map((k, i) => [k, +(weights[i]! / sum).toFixed(4)]),
+    equity: 1,
   };
 }

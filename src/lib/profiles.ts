@@ -11,6 +11,8 @@ export interface FundProfile {
   ter: number | null;
   /** [Yahoo's sector key, weight in the equity part]. */
   sectors: [string, number][];
+  /** Share of the fund in equity, the part the sectors describe; null = not published (taken as 1). */
+  equity: number | null;
 }
 
 export type ProfileSource = (ticker: string) => Promise<FundProfile | null>;
@@ -56,13 +58,18 @@ export async function loadProfiles(
         if (!cacheOnly && (force || !cached || today - cached.updated >= PROFILE_DAYS)) {
           try {
             const p = await fetch(ticker);
-            profiles[ticker] = { ter: p?.ter ?? null, sectors: p?.sectors ?? [], updated: today };
+            profiles[ticker] = {
+              ter: p?.ter ?? null,
+              sectors: p?.sectors ?? [],
+              equity: p?.equity ?? null,
+              updated: today,
+            };
           } catch {
             // Offline or refused: the cached profile (if any) stays.
           }
         }
         const p = profiles[ticker];
-        if (p) out.set(r.isin, { ter: p.ter, sectors: p.sectors });
+        if (p) out.set(r.isin, { ter: p.ter, sectors: p.sectors, equity: p.equity ?? null });
       }),
   );
   return out;
@@ -97,14 +104,15 @@ export function portfolioCost(
 }
 
 export interface SectorExposure {
-  /** Euros and share of the money with sector data, largest first. */
+  /** Euros in equity per sector and their share of the equity with sector data, largest first. */
   sectors: { sector: Sector; value: number; share: number }[];
   /** Value of the funds with no sector data (gold, bonds, or not published). */
   unknown: number;
   unknownFunds: string[];
 }
 
-/** The open positions split by sector. Each fund's weights are scaled to add up to 1. */
+/** The equity part of the open positions split by sector. Each fund's weights are scaled to add up
+ *  to 1 and spread over what it holds in equity; a fund with no equity is left out. */
 export function sectorExposure(
   positions: readonly { isin: string; value: number }[],
   profiles: ReadonlyMap<string, FundProfile>,
@@ -114,7 +122,10 @@ export function sectorExposure(
   let known = 0;
   const unknownFunds: string[] = [];
   for (const p of positions) {
-    const list = (profiles.get(p.isin)?.sectors ?? []).filter(
+    const profile = profiles.get(p.isin);
+    const equity = p.value * Math.min(profile?.equity ?? 1, 1);
+    if (profile?.equity === 0) continue;
+    const list = (profile?.sectors ?? []).filter(
       ([k, w]) => (SECTORS as readonly string[]).includes(k) && w > 0,
     ) as [Sector, number][];
     const sum = list.reduce((s, [, w]) => s + w, 0);
@@ -123,8 +134,8 @@ export function sectorExposure(
       unknownFunds.push(p.isin);
       continue;
     }
-    known += p.value;
-    for (const [k, w] of list) by.set(k, (by.get(k) ?? 0) + (p.value * w) / sum);
+    known += equity;
+    for (const [k, w] of list) by.set(k, (by.get(k) ?? 0) + (equity * w) / sum);
   }
   const sectors = [...by]
     .map(([sector, value]) => ({ sector, value, share: known > 0 ? value / known : 0 }))

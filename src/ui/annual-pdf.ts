@@ -5,6 +5,7 @@
 import { APP } from '../app.config';
 import { list, t } from '../i18n';
 import type { AnnualReport } from '../lib/annual';
+import { yearOf } from '../lib/dates';
 import {
   date,
   dateMedium,
@@ -106,7 +107,8 @@ export async function annualPdf(
     sign(r.gain),
   );
   kpi(2, t('report.twr'), percentSigned(r.twr), vsBench, sign(r.twr));
-  kpi(3, t('report.startValue'), money0(r.startValue), '');
+  // The value the year starts from: the close of the day before.
+  kpi(3, t('report.endValue', { date: date(r.from - 1) }), money0(r.startValue), '');
   kpi(4, t('report.contributed'), moneySigned(r.contributed), t('report.contributed.note'));
   kpi(5, t('report.drawdown'), percent(r.maxDrawdown, 1), t('report.drawdown.note'), sign(r.maxDrawdown));
 
@@ -167,14 +169,14 @@ export async function annualPdf(
       text(value, x + colW, yy, { size: 9, bold: true, color: color ?? c.text, align: 'right' });
     });
   };
-  // The figures reach today in the current year: the gap is against the months gone by.
-  const current = r.to >= today - 7;
+  // The year in progress: today's target, cost and sectors only make sense for it.
+  const current = r.year === yearOf(today);
   const p = r.pace;
   const savings: [string, string, string?][] = [[t('report.savings.contributed'), money0(p.contributed)]];
-  if (p.target) {
+  if (current && p.target) {
     const gap = p.contributed - p.expected;
     savings.push([t('report.savings.target'), money0(p.target)]);
-    savings.push([t(current ? 'report.savings.gap' : 'report.savings.gapYear'), moneySigned(gap), sign(gap)]);
+    savings.push([t('report.savings.gap'), moneySigned(gap), sign(gap)]);
   }
   const previous = p.previous[0];
   if (previous) savings.push([t('report.savings.previous', { year: previous.year }), money0(previous.total)]);

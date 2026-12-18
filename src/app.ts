@@ -9,6 +9,7 @@ import { list, setLocale, t } from './i18n';
 import { today, yearOf } from './lib/dates';
 import { toAppError } from './lib/errors';
 import { addImported, importStatements, rowsFromBytes, StatementError } from './lib/import';
+import { oldStatement } from './lib/movements';
 import {
   computeModel,
   demoPortfolio,
@@ -207,16 +208,6 @@ function paintHeader() {
     </div>`);
 }
 
-/** Days after the last imported operation when the header asks for this month's statement. */
-const OLD_STATEMENT_DAYS = 35;
-
-/** Day of the last imported operation; null with nothing imported or in the sample portfolio. */
-function lastStatementDay(): number | null {
-  const mov = store.movements.value.movements;
-  if (store.demo || !mov.length) return null;
-  return mov.reduce((max, o) => Math.max(max, o.day), mov[0]!.day);
-}
-
 function paintWarnings() {
   const box = $('.warnings');
   const m = app.model;
@@ -226,8 +217,8 @@ function paintWarnings() {
       html`<p class="warning">${t('warn.offline')} <button class="link" data-action="prices.refresh">${t('warn.retry')}</button></p>`,
     );
   }
-  const last = lastStatementDay();
-  if (last !== null && today() - last > OLD_STATEMENT_DAYS) {
+  const last = store.demo ? null : oldStatement(store.movements.value.movements, today());
+  if (last !== null) {
     items.push(
       html`<p class="warning">${t('warn.oldStatement', { date: date(last) })} <button class="link" data-action="statements.import">${t('warn.importStatement')}</button></p>`,
     );

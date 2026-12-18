@@ -61,7 +61,6 @@ export interface AnnualReport {
   maxDrawdown: number;
   /** Return of each month, January first; NaN for months without data. */
   months: number[];
-  benchMonths: number[];
   /** Euros each fund earned in the year, best first. */
   funds: { isin: string; name: string; gain: number }[];
   realised: { gains: number; losses: number; net: number; tax: number };
@@ -120,7 +119,6 @@ export function annualReport(
     benchTwr: yearValue(s.bench?.yearly, year),
     maxDrawdown: dd.reduce((m, x) => Math.min(m, x), 0),
     months: ofYear(s.monthly, year),
-    benchMonths: s.bench ? ofYear(s.bench.monthly, year) : Array(12).fill(NaN),
     funds,
     realised: {
       gains: realised.gains,

@@ -79,8 +79,8 @@ src-tauri/src/
   lib.rs             run(): plugins (desktop-only ones under #[cfg(desktop)]) + generate_handler!
                      (every command listed here); mobile_entry_point for Android
   storage.rs         JSON documents in app_data_dir, whitelist ALLOWED, atomic + serialised writes
-  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as, save_bytes (raw
-                     body, name and filter in headers); MAX_FILE_BYTES;
+  files.rs           dialogs opened in Rust: pick_files (raw bytes), open_text, save_as, save_bytes (small
+                     binary files: the PDF summary); MAX_FILE_BYTES;
                      reads/writes through tauri-plugin-fs so Android content:// URIs work
 src-tauri/capabilities/  default.json (every platform) + desktop.json (platforms: desktop only)
 src-tauri/gen/android/   Android Studio project from `tauri android init` (committed); release

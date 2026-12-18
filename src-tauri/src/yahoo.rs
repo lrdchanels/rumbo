@@ -81,6 +81,8 @@ pub struct Profile {
     pub ter: Option<f64>,
     /// Weight of each sector in the equity part, as Yahoo names them (`technology`…), fractions.
     pub sectors: Vec<(String, f64)>,
+    /// Share of the fund in equity (the part the sectors describe); None when not published.
+    pub equity: Option<f64>,
 }
 
 /// Percent-encodes a ticker for the URL (`EURUSD=X`, `^GSPC`...).
@@ -169,7 +171,7 @@ pub fn parse_profile(json: &Value) -> Option<Profile> {
     let r = json.pointer("/quoteSummary/result/0")?;
     let ter = raw(r.pointer("/fundProfile/feesExpensesInvestment/annualReportExpenseRatio"))
         .or_else(|| raw(r.pointer("/defaultKeyStatistics/annualReportExpenseRatio")))
-        .filter(|t| *t >= 0.0 && *t < 0.1);
+        .filter(|t| *t > 0.0 && *t < 0.1); // 0 is how Yahoo often says it does not know
     let sectors: Vec<(String, f64)> = r
         .pointer("/topHoldings/sectorWeightings")
         .and_then(Value::as_array)
@@ -181,7 +183,8 @@ pub fn parse_profile(json: &Value) -> Option<Profile> {
                 .collect()
         })
         .unwrap_or_default();
-    (ter.is_some() || !sectors.is_empty()).then_some(Profile { ter, sectors })
+    let equity = raw(r.pointer("/topHoldings/stockPosition")).filter(|e| (0.0..=1.5).contains(e));
+    (ter.is_some() || !sectors.is_empty()).then_some(Profile { ter, sectors, equity })
 }
 
 pub fn profile_url(ticker: &str) -> String {
@@ -343,7 +346,7 @@ mod tests {
     fn parses_profile() {
         let j = json!({"quoteSummary": {"result": [{
             "fundProfile": {"feesExpensesInvestment": {"annualReportExpenseRatio": {"raw": 0.0018, "fmt": "0.18%"}}},
-            "topHoldings": {"sectorWeightings": [
+            "topHoldings": {"stockPosition": {"raw": 0.98}, "sectorWeightings": [
                 {"technology": {"raw": 0.32, "fmt": "32%"}},
                 {"realestate": {"raw": 0.0, "fmt": "0%"}},
                 {"healthcare": {"raw": 0.09}}
@@ -355,9 +358,13 @@ mod tests {
             p.sectors,
             vec![("technology".into(), 0.32), ("healthcare".into(), 0.09)]
         );
+        assert_eq!(p.equity, Some(0.98));
         // The TER of an ETF can come in the key statistics; an absurd one is ignored.
         let etf = json!({"quoteSummary": {"result": [{"defaultKeyStatistics": {"annualReportExpenseRatio": {"raw": 0.0012}}}]}});
         assert_eq!(parse_profile(&etf).unwrap().ter, Some(0.0012));
+        // A TER of 0 is Yahoo not knowing it.
+        let zero = json!({"quoteSummary": {"result": [{"defaultKeyStatistics": {"annualReportExpenseRatio": {"raw": 0.0}}}]}});
+        assert!(parse_profile(&zero).is_none());
         let bad = json!({"quoteSummary": {"result": [{"fundProfile": {"feesExpensesInvestment": {"annualReportExpenseRatio": {"raw": 1.8}}}}]}});
         assert!(parse_profile(&bad).is_none());
         assert!(parse_profile(&json!({"quoteSummary": {"result": null}})).is_none());
