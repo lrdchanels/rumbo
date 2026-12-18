@@ -9,6 +9,7 @@ import {
   expectedAt,
   fireDefaults,
   gainFor,
+  goalForFloor,
   grossFor,
   historicalPath,
   history,
@@ -28,6 +29,7 @@ import {
   type Tax,
   wealthTax,
   withdrawalPhase,
+  yearlySale,
 } from '../src/lib/fire';
 import { checkHistory, HISTORY_URL, type HistoryData, newerHistory, parseShiller } from '../src/lib/history';
 import { BUNDLED_HISTORY as HISTORY } from '../src/lib/history-data';
@@ -483,5 +485,72 @@ describe('FIRE: withdrawal phase', () => {
     expect(h.minSalary).toBeGreaterThan(18_000 * 0.35);
     expect(h.medianSalary).toBeGreaterThan(h.minSalary);
     expect(h.medianEnd).toBeGreaterThan(1_000_000);
+  });
+});
+
+describe('FIRE: this year sale and fixed expenses', () => {
+  const lot = (d: number, cost: number, value: number): Lot => ({ day: d, cost, value });
+
+  it('inside a class sells the fund with least gain first, and pays no more than the global FIFO', () => {
+    // A is old and full of gain; B is recent, almost without gain.
+    const lots = new Map([
+      ['A', [lot(1, 20_000, 100_000)]],
+      ['B', [lot(9, 95_000, 100_000)]],
+    ]);
+    const classes = [{ name: 'World', value: 200_000, target: 1, isins: ['A', 'B'] }];
+    const s = yearlySale(classes, lots, 10_000, 200_000, T);
+    expect(s.rows).toEqual([{ isin: 'B', group: 'World', amount: 10_000, gain: 500 }]);
+    expect(s.gross).toBeCloseTo(10_000, 6);
+    expect(s.tax).toBeCloseTo(savingsTax(500, B), 6);
+    expect(s.net).toBeCloseTo(s.gross - s.tax, 6);
+    // The simulation's rule would take A's old lot: 8,000 of gain.
+    expect(s.taxFifo).toBeCloseTo(savingsTax(8000, B), 6);
+    expect(s.tax).toBeLessThan(s.taxFifo);
+  });
+
+  it('sells first the class above its target, and the rows add up to the gross', () => {
+    const lots = new Map([
+      ['EQ', [lot(1, 50_000, 80_000)]],
+      ['BOND', [lot(1, 20_000, 20_000)]],
+    ]);
+    const classes = [
+      { name: 'Equity', value: 80_000, target: 0.6, isins: ['EQ'] },
+      { name: 'Bonds', value: 20_000, target: 0.4, isins: ['BOND'] },
+    ];
+    const s = yearlySale(classes, lots, 2000, 100_000, T);
+    expect(s.rows.map((r) => r.group)).toEqual(['Equity']);
+    expect(s.rows.reduce((a, r) => a + r.amount, 0)).toBeCloseTo(s.gross, 6);
+  });
+
+  it('a fixed or tactical class gives its share; the plan classes split the rest', () => {
+    const lots = new Map([
+      ['EQ', [lot(1, 50_000, 60_000)]],
+      ['BOND', [lot(1, 20_000, 20_000)]],
+      ['GOLD', [lot(1, 10_000, 20_000)]],
+    ]);
+    const classes = [
+      { name: 'Equity', value: 60_000, target: 0.5, isins: ['EQ'] },
+      { name: 'Bonds', value: 20_000, target: 0.5, isins: ['BOND'] },
+      { name: 'Gold', value: 20_000, target: null, isins: ['GOLD'] },
+    ];
+    const s = yearlySale(classes, lots, 2000, 100_000, T);
+    const by = (g: string) => s.rows.filter((r) => r.group === g).reduce((a, r) => a + r.amount, 0);
+    expect(by('Gold')).toBeCloseTo(400, 6);
+    // Equity is above its target among the plan classes: it pays the whole 1,600.
+    expect(by('Equity')).toBeCloseTo(1600, 6);
+    expect(by('Bonds')).toBeCloseTo(0, 6);
+    expect(s.gross).toBeCloseTo(2000, 6);
+  });
+
+  it('the goal for a fixed floor pays it in the worst period, and a higher floor needs more', () => {
+    const p = { ...params({ net: 2000, contribution: 2000, ret: 7, horizon: 40 }), history: HISTORY };
+    const lots = [lot(day('2020-01-01'), 50_000, 100_000)];
+    const today = day('2026-01-01');
+    const at = (months: number) => atGoal(p, months);
+    const a = goalForFloor(lots, p, today, 1200 * 12, at)!;
+    const b = goalForFloor(lots, p, today, 1600 * 12, at)!;
+    expect(a.fireMonth).not.toBeNull();
+    expect(history(a.lots, at(a.fireMonth!)).minSalary).toBeCloseTo(1200 * 12, -2);
+    expect(b.target).toBeGreaterThan(a.target);
   });
 });

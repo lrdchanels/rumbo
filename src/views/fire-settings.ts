@@ -46,6 +46,7 @@ export function fireSection(root: HTMLElement, ctx: ViewContext): void {
       <div class="fields">
         ${num('net', t('fire.cfg.net'), 50, t('fire.unit.month'), t('fire.cfg.net.hint'))}
         ${num('rate', t('fire.cfg.rate'), 0.1, '%', t('fire.cfg.rate.hint'))}
+        ${num('fixed', t('fire.cfg.fixed'), 50, t('fire.unit.month'), t('fire.cfg.fixed.hint'))}
         ${num('contribution', t('fire.cfg.contribution'), 50, t('fire.unit.month'), t('fire.cfg.contribution.hint'))}
         ${num('ret', t('fire.cfg.ret'), 0.5, '%', t('fire.cfg.ret.hint'))}
         ${num('inflation', t('fire.cfg.inflation'), 0.1, '%', t('fire.cfg.inflation.hint'))}

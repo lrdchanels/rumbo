@@ -715,6 +715,13 @@ export const es = {
   'fire.hist.expenses.never':
     'Con esta regla el sueldo sube y baja con la cartera, pero en ningún periodo bajó de tu objetivo.',
   'fire.hist.from': 'Empezando en {year}',
+  'fire.hist.fixed.fits': 'Tus gastos fijos ({amount} al mes) caben incluso en el peor periodo.',
+  'fire.hist.fixed.need':
+    'Para que tus gastos fijos ({amount} al mes) quepan en el peor periodo necesitas {target} y llegarías en {month}, {later} después que a tu objetivo.',
+  'fire.hist.fixed.now':
+    'Para que tus gastos fijos ({amount} al mes) quepan en el peor periodo necesitas {target}, y ya los tienes.',
+  'fire.hist.fixed.never':
+    'Para que tus gastos fijos ({amount} al mes) quepan en el peor periodo necesitarías más capital del que alcanzas en 50 años.',
   'fire.hist.tax': 'De media, el IRPF se lleva un {rate} de lo que retiras.',
   'fire.hist.taxWealth':
     'De media, el IRPF y el Impuesto sobre el Patrimonio se llevan un {rate} de lo que retiras.',
@@ -736,13 +743,32 @@ export const es = {
   'fire.sim.sub': '{years} años desde que llegues, en euros de hoy.',
   'fire.path.objective': 'Al {ret} %',
   'fire.path.median': 'Típico ({year})',
-  'fire.path.worst': 'Peor ({year})',
+  'fire.path.worst': 'Peor caída ({year})',
   'fire.sim.salary': 'Sueldo',
   'fire.sim.capital': 'Patrimonio',
   'fire.sim.salaryMonth': 'Sueldo al mes',
   'fire.sim.tax': 'Impuestos del año',
   'fire.sim.rule':
     'Cada año se retira el {rate} % de lo que vale la cartera al empezarlo, y lo que queda sigue invertido en bolsa. Como siempre se saca una parte de lo que queda, el capital no se agota nunca: lo que cambia es el sueldo.',
+  'fire.sim.worst':
+    'La peor caída es el periodo en que más bajó el sueldo, no el que menos patrimonio deja: el capital se recupera después.',
+  'fire.sim.wrap':
+    'Este periodo pasa de {to}: desde la línea discontinua sigue con los años de {from} en adelante.',
+  'fire.sale.title': 'Retirada de este año',
+  'fire.sale.before':
+    'Si vivieras hoy de la cartera: el {rate} % de lo que vale, vendiendo primero lo que está por encima de su peso y, en cada clase, el fondo con menos plusvalía.',
+  'fire.sale.reached':
+    'Lo que toca vender este año: el {rate} % de lo que vale la cartera, primero lo que está por encima de su peso y, en cada clase, el fondo con menos plusvalía.',
+  'fire.sale.col.fund': 'Fondo',
+  'fire.sale.col.class': 'Clase',
+  'fire.sale.col.amount': 'Vender',
+  'fire.sale.col.units': 'Participaciones',
+  'fire.sale.col.gain': 'Plusvalía',
+  'fire.sale.total': 'Retiras {gross} al año y pagas {tax} de impuestos: te quedan {net} al mes.',
+  'fire.sale.saving':
+    'Eligiendo el fondo pagas {amount} menos que vendiendo las participaciones más antiguas.',
+  'fire.sale.note':
+    'Participaciones al último precio. Las clases fijas y tácticas dan su parte, como el resto, sin rebalancear. Son reembolsos, no traspasos: tributan.',
   'fire.age': '{age} años',
   'fire.yearN': 'Año {n}',
   'fire.cfg.see': 'Ver resultados',
@@ -755,6 +781,9 @@ export const es = {
   'fire.cfg.rate': 'Retirada anual',
   'fire.cfg.rate.hint':
     'Parte de lo que valga la cartera que retiras cada año: el sueldo sube y baja con ella y el capital no se agota nunca. Con el sueldo, fija el capital objetivo.',
+  'fire.cfg.fixed': 'Gastos fijos',
+  'fire.cfg.fixed.hint':
+    'Lo que no puedes recortar al mes (alquiler, recibos…). Opcional: Rumbo te dice qué capital hace que quepan incluso en el peor periodo.',
   'fire.cfg.contribution': 'Aportación',
   'fire.cfg.contribution.hint': 'Lo que aportas cada mes hasta llegar; sube cada año con la inflación.',
   'fire.cfg.ret': 'Rentabilidad esperada',

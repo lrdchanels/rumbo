@@ -117,8 +117,13 @@ Shiller, recortadas porque EE. UU. rindió más que el resto del mundo). Al lleg
 serie sigue desde 1871, así que todos los periodos tienen sus años buenos y malos. Ves cuánto llegó
 a bajar el sueldo en el peor periodo y en uno típico, cuántos años estuvo por debajo de tu objetivo
 y el patrimonio que queda, año a año. Tus gastos fijos deberían caber en el sueldo del peor
-periodo: requiere más capital que otras reglas, pero es mucho más fácil de llevar. Es una
-orientación, no una predicción.
+periodo: si se los dices, Rumbo calcula qué capital lo consigue y cuándo llegarías. Requiere más
+capital que otras reglas, pero es mucho más fácil de llevar. Es una orientación, no una predicción.
+
+**Retirada de este año.** Qué vender para cobrar el sueldo: primero lo que está por encima de su
+peso (la retirada también rebalancea) y, dentro de cada clase, el fondo con menos plusvalía. Como
+Hacienda aplica FIFO por fondo, elegir el fondo es elegir el impuesto, y Rumbo te dice cuánto ahorras
+frente a vender las participaciones más antiguas.
 
 <p align="center"><img src="docs/screenshots/fire-historia.png" alt="FIRE: tu sueldo repetido en cada periodo histórico desde 1871, año a año" width="820"></p>
 
@@ -142,7 +147,7 @@ Todo se configura desde la app, sin tocar ficheros:
 - **Fondos y precios.** El nombre de cada fondo y su ticker de Yahoo, con un buscador que propone
   candidatos con su último precio. Si un fondo no tiene precio en Yahoo, se valora con el precio
   de tus propias operaciones y la app te avisa.
-- **Objetivo FIRE.** Sueldo, retirada anual, aportación y rentabilidad esperada; la simulación
+- **Objetivo FIRE.** Sueldo, retirada anual, gastos fijos, aportación y rentabilidad esperada; la simulación
   histórica; la escala del ahorro y el Impuesto sobre el Patrimonio de tu comunidad; y qué fondos
   cuentan para el sueldo (o una clase entera de una vez), por ejemplo para dejar fuera el fondo de
   emergencia.

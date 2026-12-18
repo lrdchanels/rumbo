@@ -711,6 +711,13 @@ export const en: Messages = {
   'fire.hist.expenses.never':
     'With this rule the salary rises and falls with the portfolio, but in no period did it fall below your goal.',
   'fire.hist.from': 'Starting in {year}',
+  'fire.hist.fixed.fits': 'Your fixed expenses ({amount} a month) fit even in the worst period.',
+  'fire.hist.fixed.need':
+    'For your fixed expenses ({amount} a month) to fit in the worst period you need {target} and would get there in {month}, {later} after your goal.',
+  'fire.hist.fixed.now':
+    'For your fixed expenses ({amount} a month) to fit in the worst period you need {target}, and you already have it.',
+  'fire.hist.fixed.never':
+    'For your fixed expenses ({amount} a month) to fit in the worst period you would need more capital than you reach in 50 years.',
   'fire.hist.tax': 'On average, income tax takes {rate} of what you withdraw.',
   'fire.hist.taxWealth': 'On average, income tax and wealth tax take {rate} of what you withdraw.',
   'fire.data': 'Shiller’s data from {from} to {to}.',
@@ -730,13 +737,31 @@ export const en: Messages = {
   'fire.sim.sub': '{years} years from when you arrive, in today’s euros.',
   'fire.path.objective': 'At {ret} %',
   'fire.path.median': 'Typical ({year})',
-  'fire.path.worst': 'Worst ({year})',
+  'fire.path.worst': 'Worst fall ({year})',
   'fire.sim.salary': 'Salary',
   'fire.sim.capital': 'Wealth',
   'fire.sim.salaryMonth': 'Salary a month',
   'fire.sim.tax': 'Taxes of the year',
   'fire.sim.rule':
     'Each year {rate} % of what the portfolio is worth at its start is withdrawn, and the rest stays invested in equities. As it always takes a share of what is left, the capital never runs out: what changes is the salary.',
+  'fire.sim.worst':
+    'The worst fall is the period in which the salary fell lowest, not the one that leaves the least wealth: the capital recovers afterwards.',
+  'fire.sim.wrap':
+    'This period runs past {to}: from the dashed line on it goes on with the years from {from}.',
+  'fire.sale.title': 'This year’s withdrawal',
+  'fire.sale.before':
+    'If you lived off the portfolio today: {rate} % of what it is worth, selling first what is above its weight and, in each class, the fund with the least gain.',
+  'fire.sale.reached':
+    'What to sell this year: {rate} % of what the portfolio is worth, first what is above its weight and, in each class, the fund with the least gain.',
+  'fire.sale.col.fund': 'Fund',
+  'fire.sale.col.class': 'Class',
+  'fire.sale.col.amount': 'Sell',
+  'fire.sale.col.units': 'Units',
+  'fire.sale.col.gain': 'Gain',
+  'fire.sale.total': 'You withdraw {gross} a year and pay {tax} in taxes: {net} a month is left.',
+  'fire.sale.saving': 'Choosing the fund you pay {amount} less than selling the oldest units.',
+  'fire.sale.note':
+    'Units at the last price. Fixed and tactical classes give their share, like the rest, without rebalancing. These are redemptions, not transfers: they are taxed.',
   'fire.age': 'Age {age}',
   'fire.yearN': 'Year {n}',
   'fire.cfg.see': 'See results',
@@ -748,6 +773,9 @@ export const en: Messages = {
   'fire.cfg.rate': 'Yearly withdrawal',
   'fire.cfg.rate.hint':
     'Share of what the portfolio is worth that you withdraw each year: the salary rises and falls with it and the capital never runs out. With the salary, it sets the target capital.',
+  'fire.cfg.fixed': 'Fixed expenses',
+  'fire.cfg.fixed.hint':
+    'What you cannot cut each month (rent, bills…). Optional: Rumbo tells you what capital makes them fit even in the worst period.',
   'fire.cfg.contribution': 'Contribution',
   'fire.cfg.contribution.hint': 'What you add each month until the goal; it rises every year with inflation.',
   'fire.cfg.ret': 'Expected return',

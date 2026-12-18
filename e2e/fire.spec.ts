@@ -46,6 +46,16 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Retirada año a año' })).toBeVisible();
   await expect(page.getByText(/cubo/i)).toHaveCount(0);
 
+  // This year's sale: one row per fund to sell, and what is left after tax.
+  await expect(page.getByRole('heading', { name: 'Retirada de este año' })).toBeVisible();
+  const sale = page.locator('section', { has: page.getByRole('heading', { name: 'Retirada de este año' }) });
+  await expect(sale.locator('tbody tr').first()).toBeVisible();
+  await expect(sale.getByText(/Retiras .* y pagas .* de impuestos/)).toBeVisible();
+
+  // The worst path is the lowest salary, and it says so.
+  await expect(page.locator('[data-seg="path"] [data-value="worst"]')).toHaveText(/Peor caída/);
+  await expect(page.getByText(/no el que menos patrimonio deja/)).toBeVisible();
+
   // Every fund counts; leaving one out lowers the capital for the salary.
   const capital = page.locator('.fig', { hasText: 'Capital para el sueldo' }).locator('b');
   const before = await capital.textContent();
@@ -65,6 +75,20 @@ test('configures the FIRE goal and measures it', async ({ page }) => {
     'true',
   );
   expect(errors).toEqual([]);
+});
+
+test('fixed expenses say what capital makes them fit in the worst period', async ({ page }) => {
+  await openFire(page);
+  await configure(page, { net: '1500', rate: '2', contribution: '1500', ret: '10' });
+  await expect(page.getByText(/Tus gastos fijos deberían caber en esa cifra/)).toBeVisible();
+  await configure(page, { fixed: '1400' });
+  await page.getByRole('link', { name: 'Ver resultados' }).click();
+  await expect(
+    page.getByText(/Para que tus gastos fijos \(.+ al mes\) quepan en el peor periodo/),
+  ).toBeVisible();
+  await configure(page, { fixed: '100' });
+  await page.getByRole('link', { name: 'Ver resultados' }).click();
+  await expect(page.getByText(/caben incluso en el peor periodo/)).toBeVisible();
 });
 
 test('looks for newer historical data and keeps the current one when it is not valid', async ({ page }) => {

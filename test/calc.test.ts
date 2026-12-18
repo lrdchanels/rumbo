@@ -31,6 +31,7 @@ import {
   planClasses,
   projection,
   splitContribution,
+  splitWithdrawal,
   toUnits,
   transfers,
   validatePlan,
@@ -715,5 +716,48 @@ describe('Dates', () => {
   it('adds months', () => {
     expect(iso(addMonths(day('2025-03-31'), -1))).toBe('2025-02-28');
     expect(iso(addMonths(day('2025-01-15'), 12))).toBe('2026-01-15');
+  });
+});
+
+describe('plan: a withdrawal that rebalances', () => {
+  const sum = (l: number[]) => l.reduce((a, b) => a + b, 0);
+  it('takes everything from what is above target when it is enough', () => {
+    const r = splitWithdrawal(
+      [
+        { value: 70, target: 0.5 },
+        { value: 30, target: 0.5 },
+      ],
+      10,
+    );
+    expect(r[0]).toBeCloseTo(10, 9);
+    expect(r[1]).toBeCloseTo(0, 9);
+  });
+
+  it('keeps the weights of a balanced portfolio and sells exactly the amount', () => {
+    const c = [
+      { value: 60, target: 0.6 },
+      { value: 30, target: 0.3 },
+      { value: 10, target: 0.1 },
+    ];
+    const r = splitWithdrawal(c, 20);
+    expect(sum(r)).toBeCloseTo(20, 9);
+    for (const [i, x] of c.entries()) expect((x.value - r[i]!) / 80).toBeCloseTo(x.target, 9);
+  });
+
+  it('leaves alone what is below target, sells what is outside the plan, never more than a class holds', () => {
+    const r = splitWithdrawal(
+      [
+        { value: 50, target: 0.5 },
+        { value: 45, target: 0.5 },
+        { value: 5, target: 0 },
+      ],
+      8,
+    );
+    // Over target after the sale (92): 4 in the first class, all 5 outside; sold in that proportion.
+    expect(r[1]).toBe(0);
+    expect(r[2]).toBeCloseTo((5 / 9) * 8, 9);
+    expect(sum(r)).toBeCloseTo(8, 9);
+    expect(splitWithdrawal([{ value: 10, target: 1 }], 50)).toEqual([10]);
+    for (const x of r) expect(x).toBeGreaterThanOrEqual(0);
   });
 });
