@@ -867,46 +867,10 @@ tr.candidates td {
   font-weight: 500;
   padding-bottom: 8px;
 }
-.fire-bars {
-  display: grid;
-  gap: 8px;
-  margin: 6px 0 18px;
-  max-width: 760px;
-}
-.fire-bar-row {
-  display: grid;
-  grid-template-columns: 90px minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  font-size: 12.5px;
-  color: var(--text-2);
-}
-.fire-bar {
-  display: flex;
-  height: 14px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: var(--fill);
-}
-.fire-bar i,
-.fire-dot {
-  display: inline-block;
-  height: 100%;
-}
-.fire-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  margin-right: 8px;
-}
-.b1 {
-  background: var(--accent-soft);
-}
-.b2 {
-  background: var(--neutral);
-}
-.b3 {
-  background: var(--accent);
+.fire-expenses {
+  margin-top: 14px;
+  color: var(--text);
+  font-weight: 500;
 }
 .fire-settings h3.sub {
   margin-top: 18px;

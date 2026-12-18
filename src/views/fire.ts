@@ -1,6 +1,6 @@
-// FIRE: progress towards living off the portfolio, and the three buckets (1 cash, 2 bonds,
-// 3 equity). Reads config.fire, the FIFO lots of the tax report (with the cost transfers carry) and
-// the plan classes, which make up bucket 3. The calculations are in lib/fire.ts.
+// FIRE: progress towards living off the portfolio by withdrawing each year a share of what it is
+// worth, and how that salary would have held up since 1871. Reads config.fire and the FIFO lots of
+// the tax report (with the cost transfers carry). The calculations are in lib/fire.ts.
 
 import { t } from '../i18n';
 import { addMonths, monthKey, yearOf } from '../lib/dates';
@@ -9,44 +9,27 @@ import {
   type Accumulation,
   accumulate,
   atGoal,
-  type Bucket,
-  bucketMoves,
-  bucketOf,
-  bucketTargets,
-  compareSizes,
   contributedSince,
   expectedAt,
   type FireConfig,
-  fixedMix,
-  gainFor,
-  grossFor,
   historicalPath,
   history,
   historyStarts,
-  holdingsDrawdown,
   type Lot,
   lotsOf,
-  lowGainSplit,
   MAX_MONTHS,
-  type Move,
   monthsBetween,
   netFor,
   objectivePath,
   type Params,
   pace,
   paramsOf,
-  recommendedSize,
-  refillAmounts,
   requiredReturn,
-  type SizeComparison,
-  type SourceFund,
-  splitMoves,
   type WithdrawalYear,
   withdrawalPhase,
 } from '../lib/fire';
 import { checkHistory, type HistoryProblem, lastYear, newerHistory, parseShiller } from '../lib/history';
 import { BUNDLED_HISTORY } from '../lib/history-data';
-import { OUTSIDE_PLAN } from '../lib/plan';
 import { valueSeries } from '../lib/series';
 import { type Model, nameOf } from '../model';
 import { platform } from '../platform';
@@ -64,7 +47,6 @@ import {
   signClass,
 } from '../ui/format';
 import { el, esc, html, type Raw } from '../ui/html';
-import { table } from '../ui/table';
 import { toast } from '../ui/toast';
 import type { View, ViewContext } from './types';
 
@@ -90,23 +72,18 @@ const sum = (l: readonly number[]) => l.reduce((a, b) => a + b, 0);
 /** Everything the view paints, from the model and the configuration. */
 function compute(m: Model, cfg: FireConfig) {
   const p = paramsOf(cfg, currentHistory(), m.today);
-  const included = (isin: string) => bucketOf(cfg, isin) !== 0;
+  const excluded = new Set(cfg.excluded);
+  const included = (isin: string) => !excluded.has(isin);
   const pos = m.pos.filter((x) => included(x.isin) && Number.isFinite(x.value));
   const capital = sum(pos.map((x) => x.value));
   const nav = new Map(m.pos.map((x) => [x.isin, x.nav]));
-  const open = m.tax.open;
   const lots = lotsOf(
-    open,
+    m.tax.open,
     (i) => nav.get(i) ?? Number.NaN,
-    (i) => (nav.has(i) ? bucketOf(cfg, i) : 0),
+    (i) => nav.has(i) && included(i),
   );
-  const values = ([1, 2, 3] as const).map((b) =>
-    sum(pos.filter((x) => bucketOf(cfg, x.isin) === b).map((x) => x.value)),
-  ) as [number, number, number];
   const acc = accumulate(lots, p, m.today);
   const coast = accumulate(lots, p, m.today, { contribution: 0 });
-  // What paying the salary takes today (gross, with the tax of today's lots).
-  const grossNow = grossFor(p.net, lots, p);
   const salaryNow = netFor(p.rate * capital, lots, p) / 12;
   const start = cfg.start;
   const contributed = start ? contributedSince(m.mov, start.day, included) : 0;
@@ -117,12 +94,8 @@ function compute(m: Model, cfg: FireConfig) {
     pos,
     capital,
     lots,
-    open,
-    nav,
-    values,
     acc,
     coast,
-    grossNow,
     salaryNow,
     // The pace needs a month to mean anything.
     pace:
@@ -136,7 +109,7 @@ type Fire = ReturnType<typeof compute>;
 /** Starting point to measure the pace from: today, with today's capital and expected arrival. */
 export function startPoint(m: Model, cfg: FireConfig): NonNullable<FireConfig['start']> {
   const f = compute(m, cfg);
-  return { day: m.today, capital: f.capital, fireMonth: f.acc.fireMonth, values: f.values };
+  return { day: m.today, capital: f.capital, fireMonth: f.acc.fireMonth };
 }
 
 const arrivalMonth = (m: Model, months: number) => monthKey(addMonths(m.today, months));
@@ -174,7 +147,6 @@ export const fire: View = {
     const f = compute(m, cfg);
     root.append(headBlock(m, f));
     root.append(arrivalBlock(m, f, s, ctx));
-    bucketsBlock(root, m, f);
     robustnessBlock(root, m, f, s, ctx);
   },
 };
@@ -218,11 +190,7 @@ function headBlock(m: Model, f: Fire): HTMLElement {
     <section class="block">
       ${section(
         t('fire.title'),
-        t('fire.sub', {
-          net: money0(cfg.net),
-          rate: number(cfg.rate, 1),
-          ceiling: number(Math.max(cfg.ceiling, cfg.rate), 1),
-        }),
+        t('fire.sub', { net: money0(cfg.net), rate: number(cfg.rate, 1) }),
         html`<a class="btn small" href="#settings/fire">${t('fire.configure')}</a>`,
       )}
       <div class="figs fire-figs">
@@ -391,213 +359,18 @@ function projectionChart(node: HTMLElement, m: Model, f: Fire, acc: Accumulation
   );
 }
 
-/* ---------- buckets and transfers ---------- */
+/* ---------- the plan in history ---------- */
 
-export const BUCKET_NAMES = () => [t('fire.bucket.1'), t('fire.bucket.2'), t('fire.bucket.3')];
+/** The historical record takes a moment: kept while nothing changes. */
+let cached: { key: string; hist: ReturnType<typeof history> } | null = null;
 
-function bucketsBlock(root: HTMLElement, m: Model, f: Fire) {
-  const { values, capital, grossNow, acc, p, cfg } = f;
-  const target = bucketTargets(acc.target, acc.gross, p);
-  const names = BUCKET_NAMES();
-  const bar = (label: string, parts: readonly number[]) => {
-    const total = sum(parts);
-    return html`
-      <div class="fire-bar-row">
-        <span>${label}</span>
-        <span class="fire-bar">${parts.map((v, i) => (v > 0 ? html`<i class="b${i + 1}" style="width:${(v / total) * 100}%" title="${names[i]!}: ${percent(v / total, 0)}"></i>` : ''))}</span>
-      </div>`;
-  };
-  const rows = names.map((name, i) => ({
-    name,
-    i,
-    value: values[i]!,
-    share: capital ? values[i]! / capital : 0,
-    years: i < 2 && grossNow ? values[i]! / grossNow : Number.NaN,
-    target: target[i]!,
-    targetShare: target[i]! / acc.target,
-    targetYears: i < 2 ? [cfg.cashYears, cfg.bondYears][i]! : Number.NaN,
-  }));
-  type Row = (typeof rows)[number];
-  const years = (v: unknown) => (Number.isNaN(v) ? '—' : number(v as number, 1));
-  const box = el(html`<section class="block"></section>`);
-  box.append(
-    el(html`
-      <div>
-        ${section(
-          t('fire.buckets.title'),
-          t('fire.buckets.sub', {
-            gross: money0(grossNow),
-            years: number(cfg.cashYears + cfg.bondYears, 0),
-          }),
-        )}
-        <div class="fire-bars">
-          ${bar(t('fire.buckets.today'), values)}
-          ${bar(t('fire.buckets.atGoal'), target)}
-        </div>
-        <div class="t-buckets"></div>
-      </div>`),
-  );
-  box.querySelector('.t-buckets')!.append(
-    table<Row>(
-      [
-        {
-          key: 'name',
-          title: t('fire.col.bucket'),
-          fmt: (v, r) => html`<i class="fire-dot b${r.i + 1}"></i>${v as string}`,
-        },
-        { key: 'value', title: t('fire.col.today'), num: true, fmt: (v) => money0(v as number) },
-        { key: 'share', title: '%', num: true, fmt: (v) => percent(v as number, 0) },
-        { key: 'years', title: t('fire.col.years'), num: true, fmt: years },
-        { key: 'target', title: t('fire.col.atGoal'), num: true, fmt: (v) => money0(v as number) },
-        { key: 'targetShare', title: '%', num: true, fmt: (v) => percent(v as number, 0) },
-        { key: 'targetYears', title: t('fire.col.years'), num: true, fmt: years },
-      ],
-      rows,
-    ),
-  );
-  root.append(box, transfersBlock(m, f, target));
-}
-
-function transfersBlock(m: Model, f: Fire, target: readonly number[]): HTMLElement {
-  const { values, cfg, acc } = f;
-  const toCash = Math.max(target[0]! - values[0], 0);
-  const toBonds = Math.max(target[1]! - values[1], 0);
-  const box = el(html`<section class="block"></section>`);
-  if (acc.fireMonth === null) {
-    box.append(el(html`<div>${section(t('fire.moves.title'), t('fire.moves.never'))}</div>`));
-    return box;
-  }
-  if (toCash + toBonds < 1) {
-    box.append(el(html`<div>${section(t('fire.moves.title'), t('fire.moves.none'))}</div>`));
-    return box;
-  }
-  // Bucket 3 today, with the plan weights of its classes; the amounts are scaled to today's size and
-  // back, so the split follows today's composition.
-  const classOf = new Map(
-    m.planClasses
-      .filter((c) => !c.fixed && !c.tactical)
-      .flatMap((c) => c.isins.map((i) => [i, c.name] as const)),
-  );
-  const funds: SourceFund[] = f.pos
-    .filter((x) => bucketOf(cfg, x.isin) === 3)
-    .map((x) => ({ isin: x.isin, value: x.value, cls: classOf.get(x.isin) ?? null, etf: m.isEtf(x.isin) }));
-  const weights = new Map(
-    (m.classes ?? []).filter((c) => c.name !== OUTSIDE_PLAN).map((c) => [c.name, c.target] as const),
-  );
-  const equityAtGoal = Math.max(acc.target - values[0] - values[1], 1);
-  const k = Math.min(values[2] / equityAtGoal, 1);
-  const dest = (b: Bucket) =>
-    f.pos.filter((x) => bucketOf(cfg, x.isin) === b).map((x) => ({ isin: x.isin, value: x.value }));
-  const lotsFor = (isin: string) =>
-    lotsOf(
-      f.open,
-      (i) => f.nav.get(i) ?? Number.NaN,
-      (i) => (i === isin ? 3 : 0),
-    );
-  // Bucket 1 is refilled from bucket 2, and bucket 2 from bucket 3 unless it is deep in a drawdown.
-  const drop = holdingsDrawdown(
-    m.prices,
-    f.pos.filter((x) => bucketOf(cfg, x.isin) === 3),
-  );
-  const deep = drop < -f.p.drawdownLimit;
-  // Signed: what bucket 2 holds over its target pays bucket 1 without calling on bucket 3.
-  const refill = refillAmounts(toCash, target[1]! - values[1], values[1], deep);
-  const bondFunds = f.pos.filter((x) => bucketOf(cfg, x.isin) === 2);
-  const fromBonds = splitMoves(
-    bondFunds.map((x) => ({ isin: x.isin, value: x.value, cls: null, etf: m.isEtf(x.isin) })),
-    lowGainSplit(
-      bondFunds.map((x) => ({ isin: x.isin, lots: lotsFor(x.isin) })),
-      refill.fromBonds,
-    ),
-    refill.fromBonds,
-    0,
-    { 1: dest(1), 2: [] },
-  ).map((mv) => ({ ...mv, source: 2 as const }));
-  const fromEquity = bucketMoves(funds, weights, refill.cashFromEquity * k, refill.bondsFromEquity * k, {
-    1: dest(1),
-    2: dest(2),
-  }).map((mv) => ({ ...mv, amount: mv.amount / k, source: 3 as const }));
-  // Gain each transfer carries: the next FIFO lots of its source fund, after the previous transfers.
-  const taken = new Map<string, number>();
-  const moves = [...fromBonds, ...fromEquity].map((mv) => {
-    const lots = lotsFor(mv.from);
-    const before = taken.get(mv.from) ?? 0;
-    taken.set(mv.from, before + mv.amount);
-    const gain = gainFor(lots, before + mv.amount) - gainFor(lots, before);
-    // Neither out of nor into an ETF is a transfer.
-    const sale = mv.sale || (mv.to !== null && m.isEtf(mv.to));
-    return { ...mv, sale, gain: mv.amount > 0 ? gain / mv.amount : 0 };
-  });
-  const names = BUCKET_NAMES();
-  const notes: string[] = [t('fire.moves.art94')];
-  if (acc.fireMonth > 0) notes.unshift(t('fire.moves.future'));
-  if (fromBonds.length) notes.unshift(t('fire.moves.fromBonds'));
-  if (deep) notes.unshift(t('fire.moves.deep', { drop: percent(-drop, 0) }));
-  if (moves.some((x) => x.sale)) notes.push(t('fire.moves.etf'));
-  if (moves.some((x) => x.to === null)) notes.push(t('fire.moves.noDest'));
-  notes.push(t('fire.moves.bonds'));
-  box.append(
-    el(
-      html`<div>${section(
-        t('fire.moves.title'),
-        t('fire.moves.sub', { cash: money0(toCash), bonds: money0(toBonds) }),
-      )}</div>`,
-    ),
-    table<Move & { source: Bucket; gain: number }>(
-      [
-        {
-          key: 'from',
-          title: t('fire.col.from'),
-          fmt: (v, r) => `${names[r.source - 1]}: ${fund(v as string)}`,
-        },
-        {
-          key: 'to',
-          title: t('fire.col.to'),
-          fmt: (v, r) => `${names[r.bucket - 1]}: ${v ? fund(v as string) : t('fire.moves.toChoose')}`,
-        },
-        { key: 'amount', title: t('col.amount'), num: true, fmt: (v) => html`<b>${money0(v as number)}</b>` },
-        { key: 'gain', title: t('fire.col.gain'), num: true, fmt: (v) => percent(v as number, 0) },
-        {
-          key: 'sale',
-          title: t('fire.col.kind'),
-          fmt: (v) => (v ? t('fire.moves.sale') : t('fire.moves.transfer')),
-        },
-      ],
-      moves,
-    ),
-    el(html`<ul class="rb-notes">${notes.map((n) => html`<li>${n}</li>`)}</ul>`),
-    el(
-      html`<p class="note">${t('fire.moves.plan')} <a class="link" href="#plan">${t('nav.plan')}</a> · <a class="link" href="#tax">${t('nav.tax')}</a></p>`,
-    ),
-  );
-  return box;
-}
-
-/* ---------- robustness ---------- */
-
-/** The historical record and the comparison of sizes take a moment: kept while nothing changes. */
-let cached: {
-  key: string;
-  hist: ReturnType<typeof history>;
-  sizes: SizeComparison[];
-  fixed: SizeComparison;
-} | null = null;
-
-function historical(lots: readonly Lot[], p: Params, totals: readonly number[]) {
+function historical(lots: readonly Lot[], p: Params) {
   const key = JSON.stringify([
     { ...p, history: [p.history.from, lastYear(p.history)] },
-    totals,
-    lots.map((l) => [l.day, l.cost, l.value, l.bucket]),
+    lots.map((l) => [l.day, l.cost, l.value]),
   ]);
-  if (cached?.key !== key) {
-    const sizes = compareSizes(lots, p, totals);
-    // Your own size is usually one of the rows compared: the same runs, not worth repeating.
-    const mine = sizes.find(
-      (r) => Math.abs(r.total - (p.cashYears + p.bondYears)) < 1e-9 && r.cash === p.cashYears,
-    );
-    cached = { key, hist: mine ?? history(lots, p), sizes, fixed: fixedMix(lots, p) };
-  }
-  return cached;
+  if (cached?.key !== key) cached = { key, hist: history(lots, p) };
+  return cached.hist;
 }
 
 /** Why a downloaded record is not used, in words. */
@@ -664,21 +437,22 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     ...atGoal(p, acc.fireMonth),
     horizon: ageStart === null ? p.horizon : Math.max(Math.min(p.horizon, 100 - ageStart), 1),
   };
-  const { hist: h, sizes, fixed } = historical(acc.lots, ps, cfg.compareYears);
+  const h = historical(acc.lots, ps);
   const starts = historyStarts(ps.history);
   const fig = (label: string, value: string, note = '', cls = '') =>
     html`<div class="fig"><span>${label}</span><b class="${cls}">${value}</b>${note ? html`<small>${note}</small>` : ''}</div>`;
+  const perMonth = (v: number) => t('fire.perMonth', { amount: money0(v / 12) });
 
   const kind = PATHS.includes(s.path as PathKind) ? (s.path as PathKind) : 'worst';
   const path =
     kind === 'objective'
       ? objectivePath(ps, ps.horizon)
-      : historicalPath(ps, kind === 'median' ? h.medianYear : h.worstYear, ps.horizon);
+      : historicalPath(ps, kind === 'median' ? h.medianYear : h.minYear, ps.horizon);
   const w = withdrawalPhase(acc.lots, ps, path);
   const pathNames: Record<PathKind, string> = {
     objective: t('fire.path.objective', { ret: number(cfg.ret, 1) }),
     median: t('fire.path.median', { year: h.medianYear }),
-    worst: t('fire.path.worst', { year: h.worstYear }),
+    worst: t('fire.path.worst', { year: h.minYear }),
   };
   const yearLabel = (y: number) =>
     ageStart !== null ? t('fire.age', { age: ageStart + y }) : t('fire.yearN', { n: y + 1 });
@@ -696,15 +470,13 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         }),
       )}
       <div class="figs fire-figs">
-        ${fig(t('fire.hist.depleted'), t('fire.hist.depleted.value', { count: h.depleted, periods: h.periods }), ps.maxRate > 0 ? t('fire.hist.depleted.capped', { cap: number(ps.maxRate * 100, 1) }) : t('fire.hist.depleted.note'), h.depleted ? 'down' : 'up')}
-        ${fig(t('fire.hist.minSalary'), t('fire.perMonth', { amount: money0(h.minSalary / 12) }), t('fire.hist.minSalary.note', { net: money0(cfg.net) }))}
-        ${fig(t('fire.hist.frozen'), number(h.frozen, 1), ps.maxRate > 0 ? t('fire.hist.cut', { cut: number(h.cut, 1) }) : t('fire.hist.perPeriod'))}
-        ${fig(t('fire.hist.soldLow'), number(h.soldLow, 1), t('fire.hist.soldLow.note', { limit: number(cfg.drawdownLimit, 0) }))}
-        ${fig(t('fire.hist.median', { years: ps.horizon }), money0(h.median), t('fire.hist.from', { year: h.medianYear }))}
-        ${fig(t('fire.hist.worst', { years: ps.horizon }), money0(h.worst), t('fire.hist.from', { year: h.worstYear }))}
+        ${fig(t('fire.hist.minSalary'), perMonth(h.minSalary), t('fire.hist.from', { year: h.minYear }), h.minSalary < ps.net - 0.5 ? 'down' : 'up')}
+        ${fig(t('fire.hist.medianSalary'), perMonth(h.medianSalary), t('fire.hist.from', { year: h.medianYear }))}
+        ${fig(t('fire.hist.below'), number(h.below, 1), t('fire.hist.below.note', { years: ps.horizon }))}
+        ${fig(t('fire.hist.end', { years: ps.horizon }), money0(h.medianEnd), t('fire.hist.end.worst', { amount: money0(h.worstEnd) }))}
       </div>
+      <p class="fire-line fire-expenses">${t('fire.hist.expenses', { amount: money0(h.minSalary / 12), net: money0(cfg.net) })}</p>
       <p class="note">${t(cfg.wealthRate > 0 ? 'fire.hist.taxWealth' : 'fire.hist.tax', { amount: money0(h.meanTax) })}</p>
-      ${f.pos.some((x) => bucketOf(cfg, x.isin) >= 2 && m.isEtf(x.isin)) ? html`<p class="note">${t('fire.robust.etf')}</p>` : ''}
     </section>`);
   box.append(dataLine(ps.history, ctx));
 
@@ -720,12 +492,7 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
         ),
       )}
       <div class="chart g-sim"></div>
-      <p class="note">${t(ps.maxRate > 0 ? 'fire.sim.rules.cap' : 'fire.sim.rules', {
-        limit: number(cfg.drawdownLimit, 0),
-        rate: number(cfg.rate, 1),
-        ceiling: number(Math.max(cfg.ceiling, cfg.rate), 1),
-        cap: number(ps.maxRate * 100, 1),
-      })}</p>
+      <p class="note">${t('fire.sim.rule', { rate: number(cfg.rate, 1) })}</p>
     </section>`);
   root.append(box, sim);
   sim.querySelector('[data-seg="path"]')!.addEventListener('click', (e) => {
@@ -736,88 +503,56 @@ function robustnessBlock(root: HTMLElement, m: Model, f: Fire, s: FireState, ctx
     }
   });
   requestAnimationFrame(() => simChart(sim.querySelector<HTMLElement>('.g-sim')!, w.years, yearLabel));
-
-  // Size of the defensive buckets over the same periods: what each total costs and what it protects.
-  const mine = cfg.cashYears + cfg.bondYears;
-  const best = recommendedSize(sizes);
-  const chip = (text: string, cls: string) => html` <span class="chip ${cls}">${text}</span>`;
-  const cmp = el(
-    html`<section class="block">${section(
-      t('fire.cmp.title'),
-      t('fire.cmp.sub', { cash: number(cfg.cashYears, 1), periods: h.periods }),
-    )}</section>`,
-  );
-  root.append(cmp);
-  cmp.append(
-    table<SizeComparison>(
-      [
-        {
-          key: 'total',
-          title: t('fire.cmp.years'),
-          fmt: (v, r) =>
-            r.fixed
-              ? t('fire.cmp.fixed', { total: number(v as number, 1) })
-              : html`${t('fire.cmp.split', { total: number(v as number, 1), cash: number(r.cash, 1), bonds: number(r.bonds, 1) })}${r.total === best ? chip(t('fire.cmp.best'), 'up') : ''}${Math.abs(r.total - mine) < 1e-9 ? chip(t('fire.cmp.yours'), 'neutral') : ''}`,
-        },
-        { key: 'defensive', title: t('fire.cmp.defensive'), num: true, fmt: (v) => percent(v as number, 0) },
-        { key: 'soldLow', title: t('fire.cmp.soldLow'), num: true, fmt: (v) => number(v as number, 1) },
-        {
-          key: 'minSalary',
-          title: t('fire.cmp.minSalary'),
-          num: true,
-          fmt: (v) => money0((v as number) / 12),
-        },
-        { key: 'median', title: t('fire.cmp.median'), num: true, fmt: (v) => money0(v as number) },
-        { key: 'worst', title: t('fire.cmp.worst'), num: true, fmt: (v) => money0(v as number) },
-      ],
-      [...sizes, fixed],
-    ),
-    el(html`<p class="note">${t('fire.cmp.note')}</p>`),
-    el(html`<p class="note">${t('fire.cmp.fixed.note')}</p>`),
-  );
 }
 
-/** The buckets year by year along one withdrawal path, in today's euros. */
+/** Capital and salary year by year along one withdrawal path, in today's euros. */
 function simChart(node: HTMLElement, years: WithdrawalYear[], yearLabel: (y: number) => string) {
   if (!node.isConnected) return;
   const c = colors();
-  const shades = [c.accentSoft, c.neutral, c.accent];
-  const names = BUCKET_NAMES();
-  const keys = ['cash', 'bonds', 'equity'] as const;
   const row = (colour: string, name: string, text: string) =>
     `<div class="tt-row"><i style="background:${esc(colour)}"></i>${esc(name)}<b>${esc(text)}</b></div>`;
   chart(
     node,
     {
       legend: legend(),
-      grid: { left: 4, right: 16, top: 36, bottom: 4, containLabel: true },
+      grid: { left: 4, right: 4, top: 36, bottom: 4, containLabel: true },
       tooltip: {
         trigger: 'axis',
         formatter: (ps: { dataIndex: number }[]) => {
           const y = years[ps[0]!.dataIndex]!;
-          return `<div class="tt"><div class="tt-head">${esc(yearLabel(y.year))}</div>${keys
-            .map((k, i) => row(shades[i]!, names[i]!, money0(y[k])))
-            .join(
-              '',
-            )}${row(c.up, t('fire.sim.salary'), t('fire.perMonth', { amount: money0(y.salary / 12) }))}${row(
+          return `<div class="tt"><div class="tt-head">${esc(yearLabel(y.year))}</div>${row(
+            c.accent,
+            t('fire.sim.capital'),
+            money0(y.capital),
+          )}${row(c.up, t('fire.sim.salary'), t('fire.perMonth', { amount: money0(y.salary / 12) }))}${row(
             c.text3,
-            t('fire.sim.rate'),
-            percent(y.rate, 2),
-          )}${row(c.text3, t('fire.sim.covered'), number(y.covered, 1))}</div>`;
+            t('fire.sim.tax'),
+            money0(y.tax),
+          )}</div>`;
         },
       },
       xAxis: categoryAxis(years.map((y) => yearLabel(y.year))),
-      yAxis: valueAxis(moneyCompact),
-      series: keys.map((k, i) => ({
-        name: names[i],
-        type: 'line',
-        stack: 'b',
-        symbol: 'none',
-        data: years.map((y) => y[k]),
-        lineStyle: { width: 0 },
-        itemStyle: { color: shades[i] },
-        areaStyle: { color: shades[i], opacity: 0.85 },
-      })),
+      yAxis: [valueAxis(moneyCompact), valueAxis(moneyCompact, { splitLine: { show: false } })],
+      series: [
+        {
+          name: t('fire.sim.capital'),
+          type: 'line',
+          symbol: 'none',
+          data: years.map((y) => y.capital),
+          lineStyle: { width: 0 },
+          itemStyle: { color: c.accent },
+          areaStyle: { color: c.accentSoft, opacity: 0.85 },
+        },
+        {
+          name: t('fire.sim.salaryMonth'),
+          type: 'line',
+          yAxisIndex: 1,
+          symbol: 'none',
+          data: years.map((y) => y.salary / 12),
+          lineStyle: { color: c.up, width: 2 },
+          itemStyle: { color: c.up },
+        },
+      ],
     },
     300,
   );

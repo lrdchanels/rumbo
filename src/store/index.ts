@@ -53,7 +53,7 @@ export interface Config {
   orders: Orders;
   /** What to compare the portfolio with (a Yahoo ticker). Empty ticker: no benchmark. */
   benchmark: { ticker: string; name: string };
-  /** FIRE goal and the three buckets. */
+  /** FIRE goal and its withdrawal rate. */
   fire: FireConfig;
 }
 
@@ -78,23 +78,53 @@ const validBrackets = (l: Bracket[]) =>
   l.every((b, i) => isNum(b?.rate) && (b.upTo === null ? i === l.length - 1 : isNum(b.upTo)));
 
 const validFire = (f: FireConfig) => {
-  const { taxBrackets, buckets, start, compareYears, ...numbers } = f;
+  const { taxBrackets, excluded, start, ...numbers } = f;
   return (
     Object.values(numbers).every(isNum) &&
     validBrackets(taxBrackets) &&
-    Array.isArray(compareYears) &&
-    compareYears.every(isNum) &&
-    typeof buckets === 'object' &&
-    buckets !== null &&
-    Object.values(buckets).every((b) => [0, 1, 2, 3].includes(b)) &&
+    Array.isArray(excluded) &&
+    excluded.every(isStr) &&
     (start === null ||
       (Number.isInteger(start?.day) &&
         isNum(start.capital) &&
-        (start.fireMonth === null || isNum(start.fireMonth)) &&
-        (start.values === undefined ||
-          (Array.isArray(start.values) && start.values.length === 3 && start.values.every(isNum)))))
+        (start.fireMonth === null || isNum(start.fireMonth))))
   );
 };
+
+/** Fields of the three-bucket strategy, gone in version 3. */
+const BUCKET_FIELDS = [
+  'ceiling',
+  'maxRate',
+  'cashYears',
+  'bondYears',
+  'drawdownLimit',
+  'cashReturn',
+  'bondReturn',
+  'compareYears',
+  'buckets',
+];
+
+/**
+ * Version 2 → 3: the buckets give way to a share of the capital withdrawn each year. A fund outside
+ * FIRE (bucket 0) stays outside, the others are in. A pace measured with money in the cash and bond
+ * buckets expected other returns: it starts again on the next save.
+ */
+export function configFromV2(old: unknown) {
+  const obj = (v: unknown): Record<string, unknown> =>
+    typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  const c = obj(old);
+  if (!('fire' in c)) return old;
+  const fire = { ...obj(c.fire) };
+  const buckets = obj(fire.buckets);
+  for (const k of BUCKET_FIELDS) delete fire[k];
+  fire.excluded = Object.keys(buckets).filter((i) => buckets[i] === 0);
+  if (fire.start !== null && 'start' in fire) {
+    const { values, ...start } = obj(fire.start);
+    const defensive = Array.isArray(values) ? (Number(values[0]) || 0) + (Number(values[1]) || 0) : 0;
+    fire.start = defensive > 0 ? null : start;
+  }
+  return { ...c, fire };
+}
 
 const validRule = (r: PlanClassConfig['currency']) =>
   r === null ||
@@ -117,9 +147,9 @@ export const configDefaults = (): Config => ({
 
 export const config = new Doc<Config>({
   key: 'config',
-  version: 2,
+  version: 3,
   defaults: configDefaults,
-  migrations: { 1: configFromV1 },
+  migrations: { 1: configFromV1, 2: configFromV2 },
   // Restored backups and hand-edited files must hold values the settings UI could produce.
   validate: ({ preferences: p, funds, plan, orders, benchmark, fire }) =>
     THEMES.includes(p.theme) &&
