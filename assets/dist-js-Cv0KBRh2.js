@@ -1,0 +1,1 @@
+import{o as e}from"./core-zRr95MNl.js";async function t(){await e(`plugin:process|restart`)}export{t as relaunch};
