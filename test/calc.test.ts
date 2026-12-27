@@ -614,6 +614,18 @@ describe('Import', () => {
     expect(tradePrices(ext)).toHaveLength(3);
   });
 
+  it('counts a transfer from another broker as a contribution', () => {
+    const row = { isin: 'A', name: 'Fondo A', price: 10 };
+    const m = toMovements([
+      { ...row, day: '2025-01-01', type: 'SUSCR.POR TRASPASO E', units: 10, amount: 100 },
+      { ...row, day: '2025-01-02', type: 'REEMB.POR TRASPASO I', units: 4, amount: 40 },
+    ]);
+    expect(m.map((o) => [o.units, o.amount, o.transfer])).toEqual([
+      [10, 100, false],
+      [-4, -40, true],
+    ]);
+  });
+
   it('leaves out purchases and sales whose units or amount cannot be read', () => {
     const row = { day: '2025-01-01', isin: 'A', name: 'Fondo A', price: 10 };
     const ext: StatementRow[] = [

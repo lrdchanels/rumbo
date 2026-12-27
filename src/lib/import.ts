@@ -18,9 +18,17 @@ const COLUMNS = {
   'Importe neto': 'amount',
 } as const;
 
-export const INCOMING = ['SUSCRIPCION', 'SUSCR.POR TRASPASO I', 'ALTA IIC SWITCH', 'COMPRA'];
+export const INCOMING = [
+  'SUSCRIPCION',
+  'SUSCR.POR TRASPASO I',
+  'SUSCR.POR TRASPASO E',
+  'ALTA IIC SWITCH',
+  'COMPRA',
+];
 export const OUTGOING = ['REEMBOLSO', 'REEMB.POR TRASPASO I', 'BAJA IIC SWITCH', 'VENTA'];
-/** Moves between funds of the same portfolio: money that neither comes in nor goes out. */
+/** Moves between funds of the same portfolio: money that neither comes in nor goes out. A transfer
+ *  from another broker (TRASPASO E) is not one: it is new money here, at its value that day (the
+ *  statement does not carry its original cost or date). */
 export const TRANSFERS = [
   'SUSCR.POR TRASPASO I',
   'REEMB.POR TRASPASO I',
